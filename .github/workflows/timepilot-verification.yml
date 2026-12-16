@@ -1,0 +1,40 @@
+name: Vérification adresse publique TimePilot
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'timepilot/**'
+      - 'index.html'
+      - '.github/workflows/timepilot-verification.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Vérifier les fichiers réellement publiés
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=https://myappstime.github.io/timepilot/
+          ready=false
+          for i in {1..36}; do
+            if curl -fsS --max-time 10 "$base/version.json?verify=$GITHUB_SHA" -o /tmp/timepilot-version.json && cmp -s timepilot/version.json /tmp/timepilot-version.json; then
+              ready=true
+              break
+            fi
+            sleep 5
+          done
+          test "$ready" = true
+          while IFS= read -r -d '' file; do
+            relative="${file#timepilot/}"
+            curl -fsS --max-time 15 "$base$relative?verify=$GITHUB_SHA" -o /tmp/timepilot-asset
+            cmp "$file" /tmp/timepilot-asset
+            echo "OK $relative"
+          done < <(find timepilot -type f -print0)
+          curl -fsS --max-time 15 "$base" -o /tmp/timepilot-index
+          cmp timepilot/index.html /tmp/timepilot-index
+          echo "Adresse TimePilot vérifiée."
