@@ -1,0 +1,89 @@
+name: Synchronisation automatique TimePilot
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/timepilot-sync.yml'
+permissions:
+  contents: write
+  pages: write
+concurrency:
+  group: timepilot-sync
+  cancel-in-progress: false
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Contrôler la version source validée et publiée
+        id: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          source="$RUNNER_TEMP/timepilot-source"
+          git clone --depth 1 --single-branch --branch main https://github.com/myappstime/heure-travaillee.git "$source"
+          sha="$(git -C "$source" rev-parse HEAD)"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          api="https://api.github.com/repos/myappstime/heure-travaillee/actions/runs?head_sha=$sha&status=success&per_page=100"
+          curl -fsS --retry 2 "$api" > "$RUNNER_TEMP/source-runs.json"
+          if ! jq -e 'any(.workflow_runs[]; .name == "Validation TimePilot" and .conclusion == "success")' "$RUNNER_TEMP/source-runs.json" >/dev/null; then
+            echo "La validation de la source est en attente. Aucun fichier modifié."
+            exit 0
+          fi
+          files=(index.html account.js work.js ads.js ads-frame.html ads-frame.js app-icon.svg guest.js manifest.json supabase-public.js support.js sw.js sync.js version.json work-data.js icon-192.png icon-512.png vendor/supabase.js vendor/THIRD-PARTY-NOTICES.txt)
+          printf '%s\n' "${files[@]}" > "$RUNNER_TEMP/timepilot-files"
+          for file in "${files[@]}"; do
+            if ! curl -fsS --retry 2 --max-time 15 "https://myappstime.github.io/heure-travaillee/$file?sync=$sha" -o "$RUNNER_TEMP/source-asset" || ! cmp -s "$source/$file" "$RUNNER_TEMP/source-asset"; then
+              echo "La publication source n'est pas encore identique ($file). Prochain essai automatique."
+              exit 0
+            fi
+          done
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+      - name: Copier uniquement les fichiers publics de l application
+        if: steps.source.outputs.ready == 'true'
+        shell: bash
+        env:
+          SOURCE_SHA: ${{ steps.source.outputs.sha }}
+        run: |
+          set -euo pipefail
+          while IFS= read -r file; do
+            mkdir -p "timepilot/$(dirname "$file")"
+            cp "$RUNNER_TEMP/timepilot-source/$file" "timepilot/$file"
+            git add -- "timepilot/$file"
+          done < "$RUNNER_TEMP/timepilot-files"
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Synchroniser TimePilot ${SOURCE_SHA:0:12}"
+            git push origin HEAD:main
+          fi
+      - name: Publier si nécessaire et contrôler les deux adresses
+        if: steps.source.outputs.ready == 'true'
+        shell: bash
+        env:
+          SOURCE_SHA: ${{ steps.source.outputs.sha }}
+        run: |
+          set -euo pipefail
+          base=https://myappstime.github.io/timepilot/
+          matches() {
+            while IFS= read -r file; do
+              curl -fsS --max-time 15 "$base$file?sync=$SOURCE_SHA" -o "$RUNNER_TEMP/mirror-asset" && cmp -s "timepilot/$file" "$RUNNER_TEMP/mirror-asset" || return 1
+            done < "$RUNNER_TEMP/timepilot-files"
+          }
+          if ! matches; then
+            gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds" --silent
+            ready=false
+            for i in {1..36}; do
+              if matches; then ready=true; break; fi
+              sleep 5
+            done
+            test "$ready" = true
+          fi
+          while IFS= read -r file; do echo "OK $file"; done < "$RUNNER_TEMP/timepilot-files"
+          echo "Les deux adresses publient les mêmes fichiers de la version $SOURCE_SHA."
