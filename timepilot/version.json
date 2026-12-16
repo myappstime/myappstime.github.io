@@ -1,0 +1,144 @@
+{
+  "version": "1.3",
+  "history": [
+    {
+      "version": "1.3",
+      "title": "Nouvelle adresse TimePilot",
+      "details": [
+        "TimePilot est accessible à la nouvelle adresse /timepilot/ ; l’ancienne adresse reste disponible pour la transition.",
+        "Les données et les comptes sont conservés sur les mêmes services et les mêmes clés de stockage.",
+        "Les liens d’inscription et de récupération restent compatibles avec l’ancienne adresse."
+      ]
+    },
+    {
+      "version": "1.2",
+      "title": "Validation et améliorations de TimePilot",
+      "details": [
+        "Vérification des réglages Standard et Premium, des statistiques, de l’historique, des exports et de la personnalisation.",
+        "Amélioration des libellés accessibles et du chargement des publicités après consentement.",
+        "Aucune modification de la base de données des utilisateurs."
+      ]
+    },
+    {
+      "version": "1.1",
+      "title": "TimePilot : nouveaux réglages Standard et Premium",
+      "details": [
+        "L’application devient TimePilot. Les comptes et les données de travail existants sont conservés.",
+        "Les réglages sont regroupés par compte, notifications, confidentialité et informations sur l’application.",
+        "Les membres Premium disposent de statistiques, exports CSV et PDF, personnalisation, historique complet et convertisseur exclusifs."
+      ]
+    },
+    {
+      "version": "1",
+      "title": "Un bandeau pour votre anniversaire",
+      "details": [
+        "Dans Réglages, indiquez le jour et le mois de votre anniversaire.",
+        "Le bandeau vous souhaite un joyeux anniversaire toute la journée. Les confettis jouent brièvement à la première ouverture sur l’appareil et peuvent être désactivés."
+      ]
+    },
+    {
+      "version": "1",
+      "title": "Ville et arrondissement dans le bandeau météo",
+      "details": [
+        "Le bandeau météo indique la ville et, s’il est disponible, le numéro de l’arrondissement, par exemple Paris · 1er."
+      ]
+    },
+    {
+      "version": "1",
+      "title": "Navigation, météo et résumé des pauses",
+      "details": [
+        "Les flèches autour de la date permettent de passer au jour précédent ou suivant.",
+        "Le bandeau suit automatiquement la saison. La météo locale peut être activée depuis le bandeau, avec l’accord de l’utilisateur.",
+        "L’estimation mensuelle s’ouvre sur le mois en cours, indépendamment du mois choisi dans l’historique.",
+        "Les pauses non prises sont en rouge dans le relevé. Le résumé des pauses peut être préparé en brouillon par e-mail ou SMS."
+      ]
+    },
+    {
+      "version": "1",
+      "title": "Application sans publicité",
+      "details": [
+        "Retrait de la balise Google Ads et de la mesure des inscriptions.",
+        "Aucune publicité Adsterra ni aucun rappel publicitaire dans les espaces membre et visiteur."
+      ]
+    },
+    {
+      "version": "1",
+      "title": "Relevé mensuel et connexion",
+      "details": [
+        "Trois formats de relevé à envoyer par e-mail : heures supplémentaires et déductions, détail des journées et des pauses, heures travaillées puis supplémentaires.",
+        "Détail des pauses et des déductions appliquées aux heures supplémentaires.",
+        "Date et durée des heures supplémentaires en vert dans le détail des journées.",
+        "Page de connexion harmonisée avec les couleurs de l’application et accès visiteur visible.",
+        "Historique des mises à jour de nouveau accessible dans les réglages."
+      ]
+    },
+    {
+      "version": "1",
+      "title": "Accès visiteur et thème automatique",
+      "details": [
+        "Choix entre un compte membre et un accès visiteur avec saisie enregistrée sur l’appareil.",
+        "Thème clair ou sombre selon l’heure locale, avec le choix d’un réglage manuel."
+      ]
+    },
+    {
+      "version": "1",
+      "title": "Passage au multi-utilisateur",
+      "details": [
+        "Comptes privés, confirmation de l’inscription et récupération du mot de passe.",
+        "Synchronisation entre appareils et import des données locales de la version 1.6.",
+        "Messagerie privée, notifications et gestion des demandes et des membres."
+      ]
+    },
+    {
+      "version": "1.6",
+      "details": [
+        "Calendrier placé en priorité.",
+        "Déplacement des trois indicateurs horaires sous le calendrier.",
+        "Compteur automatique placé en dessous des indicateurs.",
+        "Aucun changement des calculs ou des données."
+      ]
+    },
+    {
+      "version": "1.5",
+      "details": [
+        "Visionneuse photos plein écran, zoom, téléchargement et partage.",
+        "Fermeture automatique des interventions précédentes.",
+        "Historique détaillé des mises à jour.",
+        "Thèmes saisonniers animés et intensité personnalisable.",
+        "Météo locale minimaliste, détails dépliables et actualisation toutes les 15 minutes."
+      ]
+    },
+    {
+      "version": "1.4",
+      "details": [
+        "Design Premium minimaliste SAV.",
+        "Numérotation verte, adresse et nombre de photos visibles.",
+        "Icônes Waze, notes et photos."
+      ]
+    },
+    {
+      "version": "1.3",
+      "details": [
+        "Fiches dépliables, nom automatique et confirmation avant suppression."
+      ]
+    },
+    {
+      "version": "1.2",
+      "details": [
+        "Samedi travaillé, compensation des heures dues et notification de mise à jour."
+      ]
+    },
+    {
+      "version": "1.1",
+      "details": [
+        "Icônes Premium, navigation et modes clair/sombre."
+      ]
+    },
+    {
+      "version": "1.0",
+      "details": [
+        "Version de référence."
+      ]
+    }
+  ]
+}
