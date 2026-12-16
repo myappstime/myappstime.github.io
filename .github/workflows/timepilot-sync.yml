@@ -16,11 +16,14 @@ concurrency:
 jobs:
   sync:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
       - name: Contrôler la version source validée et publiée
         id: source
         shell: bash
@@ -30,12 +33,6 @@ jobs:
           git clone --depth 1 --single-branch --branch main https://github.com/myappstime/heure-travaillee.git "$source"
           sha="$(git -C "$source" rev-parse HEAD)"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
-          api="https://api.github.com/repos/myappstime/heure-travaillee/actions/runs?head_sha=$sha&status=success&per_page=100"
-          curl -fsS --retry 2 "$api" > "$RUNNER_TEMP/source-runs.json"
-          if ! jq -e 'any(.workflow_runs[]; .name == "Validation TimePilot" and .conclusion == "success")' "$RUNNER_TEMP/source-runs.json" >/dev/null; then
-            echo "La validation de la source est en attente. Aucun fichier modifié."
-            exit 0
-          fi
           # Use the service-worker asset manifest, so new runtime files are mirrored too.
           python - "$source" > "$RUNNER_TEMP/timepilot-files" <<'PYTHON'
           import ast, pathlib, re, sys
@@ -61,6 +58,32 @@ jobs:
               exit 0
             fi
           done < "$RUNNER_TEMP/timepilot-files"
+          # A new source revision must be validated before any mirror changes.
+          different=false
+          while IFS= read -r file; do
+            if ! cmp -s "$source/$file" "timepilot/$file"; then different=true; break; fi
+          done < "$RUNNER_TEMP/timepilot-files"
+          if [ "$different" = true ]; then
+            api="repos/myappstime/heure-travaillee/actions/runs?head_sha=$sha&status=success&per_page=100"
+            if gh api "$api" > "$RUNNER_TEMP/source-runs.json" || curl -fsS "https://api.github.com/$api" > "$RUNNER_TEMP/source-runs.json"; then
+              if ! jq -e 'any(.workflow_runs[]; .name == "Validation TimePilot" and .conclusion == "success")' "$RUNNER_TEMP/source-runs.json" >/dev/null; then
+                echo "Validation source en attente. Prochain essai automatique."
+                exit 0
+              fi
+            else
+              # Public API may be rate limited. Validate the exact source locally.
+              echo "API indisponible : validation locale de la version source."
+              (
+                cd "$source"
+                unset GH_TOKEN GITHUB_TOKEN
+                npm ci
+                npx playwright install --with-deps chromium webkit
+                export HT_WEBKIT=1 HT_CHROMIUM="$RUNNER_TEMP/timepilot-chromium"
+                ln -sf "$(node -e 'console.log(require("playwright").chromium.executablePath())')" "$HT_CHROMIUM"
+                npm test
+              )
+            fi
+          fi
           echo "ready=true" >> "$GITHUB_OUTPUT"
       - name: Copier uniquement les fichiers publics de l application
         if: steps.source.outputs.ready == 'true'
