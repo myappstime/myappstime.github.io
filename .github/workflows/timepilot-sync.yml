@@ -36,14 +36,31 @@ jobs:
             echo "La validation de la source est en attente. Aucun fichier modifié."
             exit 0
           fi
-          files=(index.html account.js work.js ads.js ads-frame.html ads-frame.js app-icon.svg guest.js manifest.json supabase-public.js support.js sw.js sync.js version.json work-data.js icon-192.png icon-512.png vendor/supabase.js vendor/THIRD-PARTY-NOTICES.txt)
-          printf '%s\n' "${files[@]}" > "$RUNNER_TEMP/timepilot-files"
-          for file in "${files[@]}"; do
+          # Use the service-worker asset manifest, so new runtime files are mirrored too.
+          python - "$source" > "$RUNNER_TEMP/timepilot-files" <<'PYTHON'
+          import ast, pathlib, re, sys
+          root = pathlib.Path(sys.argv[1]).resolve()
+          sw = (root / "sw.js").read_text()
+          match = re.search(r"\bconst\s+ASSETS\s*=\s*(\[[^;]+\]);", sw)
+          if not match:
+              raise SystemExit("Service worker asset manifest missing")
+          assets = ast.literal_eval(match.group(1))
+          files = dict.fromkeys([a.removeprefix("./") for a in assets if a != "./"] + ["sw.js", "vendor/THIRD-PARTY-NOTICES.txt"])
+          for file in files:
+              path = pathlib.PurePosixPath(file)
+              if not re.fullmatch(r"[A-Za-z0-9_./-]+", file) or path.is_absolute() or any(part.startswith(".") for part in path.parts):
+                  raise SystemExit("Invalid asset path")
+              actual = root / path
+              if not actual.is_file() or actual.resolve() != actual:
+                  raise SystemExit("Missing or nonregular asset: " + file)
+              print(file)
+          PYTHON
+          while IFS= read -r file; do
             if ! curl -fsS --retry 2 --max-time 15 "https://myappstime.github.io/heure-travaillee/$file?sync=$sha" -o "$RUNNER_TEMP/source-asset" || ! cmp -s "$source/$file" "$RUNNER_TEMP/source-asset"; then
               echo "La publication source n'est pas encore identique ($file). Prochain essai automatique."
               exit 0
             fi
-          done
+          done < "$RUNNER_TEMP/timepilot-files"
           echo "ready=true" >> "$GITHUB_OUTPUT"
       - name: Copier uniquement les fichiers publics de l application
         if: steps.source.outputs.ready == 'true'
