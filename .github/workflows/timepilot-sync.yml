@@ -24,7 +24,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Contrôler la version source validée et publiée
+      - name: Contrôler le dépôt source validé
         id: source
         shell: bash
         run: |
@@ -52,12 +52,6 @@ jobs:
                   raise SystemExit("Missing or nonregular asset: " + file)
               print(file)
           PYTHON
-          while IFS= read -r file; do
-            if ! curl -fsS --retry 2 --max-time 15 "https://myappstime.github.io/heure-travaillee/$file?sync=$sha" -o "$RUNNER_TEMP/source-asset" || ! cmp -s "$source/$file" "$RUNNER_TEMP/source-asset"; then
-              echo "La publication source n'est pas encore identique ($file). Prochain essai automatique."
-              exit 0
-            fi
-          done < "$RUNNER_TEMP/timepilot-files"
           # A new source revision must be validated before any mirror changes.
           different=false
           while IFS= read -r file; do
@@ -103,7 +97,7 @@ jobs:
             git commit -m "Synchroniser TimePilot ${SOURCE_SHA:0:12}"
             git push origin HEAD:main
           fi
-      - name: Publier si nécessaire et contrôler les deux adresses
+      - name: Publier si nécessaire et contrôler TimePilot
         if: steps.source.outputs.ready == 'true'
         shell: bash
         env:
@@ -126,4 +120,4 @@ jobs:
             test "$ready" = true
           fi
           while IFS= read -r file; do echo "OK $file"; done < "$RUNNER_TEMP/timepilot-files"
-          echo "Les deux adresses publient les mêmes fichiers de la version $SOURCE_SHA."
+          echo "TimePilot publie les mêmes fichiers que le dépôt source $SOURCE_SHA."
