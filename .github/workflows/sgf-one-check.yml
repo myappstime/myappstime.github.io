@@ -12,8 +12,10 @@ jobs:
       - name: Vérifier la page publique SGF One
         run: |
           for i in {1..12}; do
-            if curl -fsSL --max-time 10 https://myappstime.github.io/sgf-one/ -o page.html && grep -Fq '<title>SGF One' page.html; then
-              echo "SGF One disponible"
+            if curl -fsSL --max-time 10 https://myappstime.github.io/sgf-one/ -o page.html && grep -Fq 'function photoWorker()' page.html; then
+              echo "SGF One avec analyse photo disponible"
+              curl -fsSL --max-time 30 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2/dist/transformers.min.js' -o transformers.min.js || exit 1
+              test -s transformers.min.js || exit 1
               exit 0
             fi
             sleep 10
