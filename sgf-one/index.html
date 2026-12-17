@@ -352,7 +352,7 @@ V.plan=()=>{const l=D.interv.filter(vis).sort((a,b)=>a.date<b.date?-1:1);return 
 V.dos=()=>D.dossiers.length?D.dossiers.map(d=>row(esc(d.name),`${esc(d.addr||'')}${d.tel?' · '+esc(d.tel):''}`,'')).join(''):`<p class="empty">Aucun dossier client</p>`;
 V.spaces=()=>memberCard()+row(esc(memberProfile?.company||'SGF One'),'Espace local','');
 V.menu=()=>`<p class="sec">${SIM?esc(nm(ME))+' · '+RL[ROLE]:'Espace de travail local'}</p>`+row('Nouveau rapport','',"push('newrep',{})")+row('Mes interventions','',"go('plan')")+row('Équipes',adm()?'Ajouter ou retirer des membres':'Voir mes équipes',"push('team',{})")
- +(adm()?`<p class="sec">Administration</p>`+row('Rôles et accès',D.users.length+' personne(s)',"push('users')")+row('Dossiers clients','',"go('dos')")+row('Modèle de rapport','En-tête, pied de page, consignes IA',"push('tpl')")+row('Importer un planning (Excel)','',"push('imp',{})")+row('Devis (matériel)','Envoyer un devis pour un chantier',"push('dvs',{})")+row('Statistiques','',"push('stats')"):'');
+ +(adm()?`<p class="sec">Administration</p>`+row('Rôles et accès',D.users.length+' personne(s)',"push('users')")+row('Dossiers clients','',"go('dos')")+row('Modèle de rapport','En-tête, pied de page, consignes IA',"push('tpl')")+row('Importer un planning (Excel)','',"push('imp',{})")+row('Devis PDF','Joindre ou télécharger un devis',"push('dvs',{})")+row('Statistiques','',"push('stats')"):'');
 const jobTitles=['Directeur','Conducteur de travaux','Responsable technique SAV','Ouvrier','Manœuvre']
 function syncMembers(){
  EDIT=directory.admin
@@ -801,7 +801,7 @@ function plf(k){PL.f=PL.f===k?'':k;cur().keep=1;draw()}
 function plw(n){PL.w=n?PL.w+n:0;cur().keep=1;draw()}
 V.plan=()=>{const m=mon(PL.w),ds=[...Array(7)].map((_,i)=>{const d=new Date(m);d.setDate(m.getDate()+i);return d}),a=iso(ds[0]),b=iso(ds[6]),td=iso(),
  wk=D.interv.filter(i=>vis(i)&&i.date>=a&&i.date<=b),ppl=[...new Set(wk.map(pk))],sh=wk.filter(i=>!PL.f||pk(i)===PL.f);
- return (lead()?`<p><button class="btn" onclick="push('newint',{})">Planifier</button>${adm()?` <button class="btn o" onclick="push('imp',{})">Import avancé</button>`:''}${adm()?` <button class="btn o" onclick="push('dvs',{})">Importer un devis</button>`:''}</p>`:'')
+ return (lead()?`<p><button class="btn" onclick="push('newint',{})">Planifier</button>${adm()?` <button class="btn o" onclick="push('imp',{})">Import avancé</button>`:''}${adm()?` <button class="btn o" onclick="push('dvs',{})">Importer un devis PDF</button>`:''}</p>`:'')
  +`<div class="wk"><button onclick="plw(-1)" aria-label="Semaine précédente">‹</button><b>Semaine du ${ds[0].getDate()} au ${ds[6].getDate()} ${MS[ds[6].getMonth()]}</b><button onclick="plw(1)" aria-label="Semaine suivante">›</button></div>`
  +(adm()&&wk.length?`<p style="text-align:center"><button type="button" class="btn o" style="color:#b42318;border-color:currentColor" onclick="resetPlanningWeek('${a}','${b}')">Réinitialiser la semaine</button></p>`:'')
  +(PL.w?`<p style="text-align:center;margin:-4px 0 10px"><button class="chip" onclick="plw(0)">Revenir à cette semaine</button></p>`:'')
@@ -819,7 +819,7 @@ V.iv=p=>{const i=D.interv.find(x=>x.id===p.id);if(!i||!vis(i))return'<p class="e
  return `<div class="ic" style="--c:${ic(i)};cursor:default"><div class="tm">${i.start||'Jour'}<small>${fd(i.date)}</small></div><div><b>${esc(i.client)}</b><div style="margin-top:4px"><span class="chip" style="padding:2px 9px"><i style="background:${ic(i)}"></i>${esc(pn(i))}</span> ${i.done?'<span class="bd">Terminé</span>':'<span class="bd o">À faire</span>'}${mb(i)}</div>${i.notes?`<div class="mut" style="margin-top:4px">${esc(i.notes)}</div>`:''}</div></div>`
  +`<p class="sec">Matériel à préparer${m.length?' · '+ok+' / '+m.length+' chargé(s)':''}</p>`
  +(m.length?m.map((x,k)=>`<div class="row" style="cursor:default"><input type="checkbox" style="width:auto;margin-right:12px"${x.c?' checked':''} onchange="mchk('${i.id}',${k},this.checked)"><div style="flex:1">${esc(x.n)}<br><small>${esc([x.q,x.u].filter(Boolean).join(' '))}${x.v?' · <span class="bd o">à vérifier</span>':''}</small>${rollView(x,k,true)}</div></div>`).join(''):'<p class="mut">Aucun matériel défini.</p>')
- +valBlock(i)+(adm()?`<p class="sec">Devis</p><input id="dvf" type="file" accept="image/*,.pdf,application/pdf,.xlsx" onchange="quoteRead(this)"><p class="mut" id="dv">Excel • Désignation, Quantité, Unité. PDF et photo avec IA.</p><div id="dvr"></div>`+(m.length?`<p><button class="btn o" onclick="cf(this,()=>mclr('${i.id}'))">Vider la liste</button></p>`:''):'')
+ +valBlock(i)+(adm()?`<p class="sec">Devis</p>${quoteBox()}`+(m.length?`<p><button class="btn o" onclick="cf(this,()=>mclr('${i.id}'))">Vider la liste</button></p>`:''):'')
  +`<p><button class="btn" onclick="push('newrep',{iid:'${i.id}'})">Rédiger le rapport</button></p>`};
 function mchk(id,k,c){const i=D.interv.find(x=>x.id===id);i.mat=i.mat.map((x,n)=>n===k?{...x,c}:x);const off=i.mv&&!i.mat.every(x=>x.c);if(off)i.mv=false;DB.doc('interv/'+id).update({mat:i.mat,...(off?{mv:false}:{})}).catch(()=>toast('Écriture refusée'));cur().keep=1;draw()}
 function mclr(id){if(!adm())return toast('Réservé à l’administrateur');const i=D.interv.find(x=>x.id===id);i.mat=[];i.mv=false;DB.doc('interv/'+id).update({mat:[],mv:false}).catch(()=>toast('Écriture refusée'));cur().keep=1;draw()}
@@ -838,7 +838,7 @@ function dvDraw(){$('#dv').textContent=DV.length?DV.length+' ligne(s) trouvée(s
 function dvSave(){const id=(cur().p&&cur().p.id)||($('#dvi')&&$('#dvi').value),i=D.interv.find(x=>x.id===id)||{},add=DV.filter(x=>!x.off&&String(x.n||'').trim()).map(x=>({n:String(x.n).trim(),q:String(x.q??''),u:String(x.u||''),c:false,v:!!x.v}));if(!i.id)return toast('Choisissez une intervention');if(!add.length)return toast('Aucune ligne à enregistrer');
  i.mat=[...(i.mat||[]),...add.filter(a=>!(i.mat||[]).some(b=>a.n===b.n&&a.q===b.q&&a.u===b.u))];i.mv=false;DB.doc('interv/'+id).update({mat:i.mat,mv:false}).then(()=>toast('Liste enregistrée'),()=>toast('Écriture refusée'));DV=[];if(cur().v==='dvs'){push('iv',{id})}else{cur().keep=1;draw()}}
 V.dvs=()=>{DV=[];if(!adm())return'<p class="empty">Réservé à l’administrateur</p>';const lim=iso(new Date(Date.now()-14*864e5)),l=D.interv.filter(i=>vis(i)&&i.date>=lim).sort((a,b)=>a.date<b.date?-1:1);
- return l.length?`<label>Intervention concernée</label><select id="dvi">${l.map(i=>`<option value="${esc(i.id)}">${fd(i.date)} · ${esc(i.client)} · ${esc(pn(i))}</option>`).join('')}</select><label>Devis (PDF, Excel ou photo)</label><input id="dvf" type="file" accept="image/*,.pdf,application/pdf,.xlsx" onchange="quoteRead(this)"><p class="mut" id="dv">Vérifiez les fournitures et quantités avant de les associer au chantier.</p><div id="dvr"></div>`:'<p class="empty">Aucune intervention récente ou à venir : importez ou planifiez d’abord un planning</p>'};
+ return l.length?`<label>Intervention concernée</label><select id="dvi" onchange="DV=[];$('#dvr').replaceChildren();$('#dv').textContent='';showQuotes()">${l.map(i=>`<option value="${esc(i.id)}">${fd(i.date)} · ${esc(i.client)} · ${esc(pn(i))}</option>`).join('')}</select>${quoteBox()}`:'<p class="empty">Aucune intervention récente ou à venir : importez ou planifiez d’abord un planning</p>'};
 function fab(){const b=(l,c)=>`<div class="row" onclick="${c}"><b>${l}</b></div>`;$('#sh').innerHTML=`<div class="sheet" onclick="this.remove()"><div>${b('Nouveau rapport',"push('newrep',{})")}${lead()?b('Planifier une intervention',"push('newint',{})")+b('Équipes',"push('team',{})")+b('Nouveau dossier client',"push('newdos')"):''}</div></div>`}
 function resumeNotes(){
  const notes=[fv('obs'),...R.photos.map(p=>p.note)].filter(Boolean).join('\n')
@@ -898,14 +898,86 @@ async function autoPlan(el){
  go('plan');toast(list.length+' intervention(s) mises à jour')
  }catch(e){alert(e.message)}finally{el.value=''}
 }
-function supplies(book){
- return book.flatMap(r=>table(r,true)).filter(([n,q,u,t])=>n&&q&&!/^(sous total|sous-total|total|tva|remise|transport|main.d.oeuvre|pose |forfait pose|deplacement)/.test(nz(n))&&!/service|pose|main.d.oeuvre/.test(nz(t))).map(([n,q,u,t])=>({n,q,u,v:!u||!(Number(q.replace(',','.'))>0)||!t}))
+function quoteStore(id,file){
+ const key=storageName+':'+id
+ return new Promise((resolve,reject)=>{
+  const req=indexedDB.open('sgf-quote-pdf',1)
+  req.onupgradeneeded=()=>req.result.createObjectStore('quotes')
+  req.onerror=()=>reject(req.error)
+  req.onsuccess=()=>{
+   const db=req.result,tx=db.transaction('quotes',file?'readwrite':'readonly'),store=tx.objectStore('quotes')
+   const read=store.get(key)
+   read.onsuccess=()=>{if(file)store.put([...(read.result||[]).filter(f=>f.name!==file.name),file],key)}
+   tx.oncomplete=()=>{db.close();resolve(read.result||[])}
+   tx.onabort=()=>{db.close();reject(tx.error)}
+  }
+ })
+}
+async function showQuotes(){
+ const area=$('#quoteFiles'),id=$('#dvi')?.value||cur().p?.id
+ if(!adm()||!area||!id)return
+ area.replaceChildren()
+ try{
+  const files=await quoteStore(id)
+  if(!area.isConnected||id!==($('#dvi')?.value||cur().p?.id))return
+  area.replaceChildren()
+  for(const file of files){
+   const b=document.createElement('button')
+   b.className='btn o';b.textContent='Télécharger le devis PDF · '+file.name
+   b.onclick=()=>{
+    if(!adm())return
+    const a=document.createElement('a'),url=URL.createObjectURL(file)
+    a.href=url;a.download=file.name;document.body.appendChild(a);a.click();a.remove()
+    setTimeout(()=>URL.revokeObjectURL(url),60000)
+   }
+   area.appendChild(b)
+  }
+ }catch{area.textContent='Stockage local des devis indisponible.'}
+}
+function quoteBox(){
+ setTimeout(showQuotes,0)
+ return '<div id="quoteFiles"></div><label for="dvf">Joindre un devis PDF</label><input id="dvf" type="file" accept=".pdf,application/pdf" onchange="quoteRead(this)"><p class="mut">Le PDF reste sur cet appareil. Un fichier du même nom remplacera la version précédente après confirmation.</p><p id="dv" role="status"></p><div id="dvr"></div>'
+}
+function pdfSupplies(items){
+ const rows=[],out=[]
+ for(const item of items.filter(i=>i.str?.trim()).sort((a,b)=>b.transform[5]-a.transform[5])){
+  const y=item.transform[5]
+  if(!rows.length||Math.abs(rows.at(-1).y-y)>3)rows.push({y,cells:[]})
+  rows.at(-1).cells.push(item)
+ }
+ for(const row of rows){
+  const line=row.cells.sort((a,b)=>a.transform[4]-b.transform[4]).map(i=>i.str.trim()).join(' ')
+  const m=line.match(/^(.+?)\s+(\d+(?:[,.]\d+)?)\s*(m²|m2|m³|m3|ml|m|kg|l|u|unités?|rouleaux?|pièces?|sacs?|lots?)(?=\s|$)/i)
+  if(m&&!/^(total|sous.total|tva|main.d.œuvre|pose |forfait pose)/i.test(m[1]))out.push({n:m[1],q:m[2],u:m[3],v:true})
+ }
+ return out
 }
 async function quoteRead(el){
- const f=el.files[0];if(!f)return
- if(!/\.xlsx$/i.test(f.name)){if(sample&&confirm('Transmettre ce devis à OpenAI pour en extraire les fournitures ?'))return dvLoad(el);return toast('Choisissez un devis Excel ou activez l’IA')}
- el.value='';$('#dvr').innerHTML='';$('#dv').textContent='Lecture du devis…'
- try{DV=supplies(await sheets(f));dvDraw();if(!DV.length)$('#dv').textContent='Vérifiez les colonnes Désignation et Quantité.'}catch(e){$('#dv').textContent=e.message}
+ const f=el.files[0],select=$('#dvi'),id=select?.value||cur().p?.id,msg=$('#dv')
+ if(!f||!id||!adm())return
+ el.value='';el.disabled=true;if(select)select.disabled=true
+ DV=[];$('#dvr').replaceChildren();msg.textContent='Vérification du PDF…'
+ let saved=false,doc
+ try{
+  if(!/\.pdf$/i.test(f.name)||!(await f.slice(0,1024).text()).includes('%PDF-'))return msg.textContent='Choisissez un fichier PDF valide.'
+  const files=await quoteStore(id)
+  if(!el.isConnected||!adm())return
+  if(files.some(x=>x.name===f.name)&&!confirm('Remplacer le devis « '+f.name+' » pour cette intervention ?'))return msg.textContent='Devis existant conservé.'
+  await quoteStore(id,f);saved=true
+  if(!el.isConnected)return
+  showQuotes();msg.textContent='PDF enregistré. Lecture des fournitures…'
+  pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'
+  doc=await pdfjsLib.getDocument({isEvalSupported:false,data:new Uint8Array(await f.arrayBuffer())}).promise
+  const lines=[]
+  for(let n=1;n<=doc.numPages&&el.isConnected;n++){
+   const page=await doc.getPage(n)
+   lines.push(...pdfSupplies((await page.getTextContent()).items));page.cleanup()
+  }
+  if(!el.isConnected)return
+  if(lines.length){DV=lines;dvDraw();msg.textContent='PDF enregistré. Vérifiez les fournitures et quantités proposées avant de les enregistrer.'}
+  else msg.textContent='PDF enregistré et téléchargeable. Aucune quantité reconnue automatiquement.'
+ }catch{msg.textContent=saved?'PDF enregistré et téléchargeable. Lecture automatique impossible.':'Enregistrement impossible. Vérifiez le stockage de cet appareil.'}
+ finally{el.disabled=false;if(select)select.disabled=false;doc?.destroy()}
 }
 const oldPlan=V.plan
 V.plan=()=> (adm()?`<section class="panel"><div class="eyebrow">ORGANISATION</div><h2>Planning de la semaine</h2><p class="mut">Importez un fichier .xlsx avec Date, Client et Référence. Une référence identique actualise le chantier.</p><button class="btn" onclick="document.getElementById('planningFile').click()">Importer mon planning Excel</button><input hidden type="file" id="planningFile" accept=".xlsx" onchange="autoPlan(this)"></section>`:'')+oldPlan()
