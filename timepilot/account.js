@@ -93,8 +93,52 @@ let mode = 'login', active, identity, loginNotice, entering, generation = 0, log
 let emailAction, admin, support, checkingAccess, guestMode = false, guestTransition = false;
 const notify = message => { el('authNotice').textContent = message; };
 
+const jobKeys = { First:'first_name', Last:'last_name', Company:'company', Title:'job_title' };
+function jobValues(prefix) {
+  return Object.fromEntries(Object.entries(jobKeys).map(([field,key])=>[key,el(prefix+field).value.trim()]));
+}
+function showJob(account,job) {
+  account.job=job;
+  for(const [field,key] of Object.entries(jobKeys))el('job'+field).value=job?.[key]||'';
+  el('jobName').textContent=job?[job.first_name,job.last_name].join(' '):'';
+  el('accountRole').textContent=job?.job_title||'Fonction à renseigner';
+}
+async function loadJob(account) {
+  el('jobSave').disabled=true;
+  el('jobForm').hidden=true;
+  el('jobNotice').textContent='Chargement du profil…';
+  try {
+    const {data,error}=await client.from('ht_job_profiles').select('first_name,last_name,company,job_title').eq('user_id',account.id).maybeSingle();
+    if(account!==active||!account.current())return;
+    if(error)throw error;
+    showJob(account,data);
+    el('jobForm').hidden=false;
+    el('jobSave').disabled=false;
+    el('jobNotice').textContent='';
+  } catch {
+    if(account===active)el('jobNotice').textContent='Profil indisponible. Reconnectez-vous pour réessayer.';
+  }
+}
+el('jobForm').onsubmit=async event=>{
+  event.preventDefault();
+  const account=active;
+  if(!account?.current()||el('jobSave').disabled)return;
+  const job=jobValues('job');
+  el('jobSave').disabled=true;
+  el('jobNotice').textContent='Enregistrement…';
+  try {
+    const {error}=await client.from('ht_job_profiles').upsert({user_id:account.id,...job},{onConflict:'user_id'});
+    if(error)throw error;
+    if(account!==active||!account.current())return;
+    showJob(account,job);
+    el('jobNotice').textContent='Profil enregistré.';
+  } catch {
+    if(account===active)el('jobNotice').textContent='Enregistrement impossible. Vérifiez votre connexion et réessayez.';
+  } finally {if(account===active)el('jobSave').disabled=false;}
+};
 function authMode(next, message = '') {
   mode = next;
+  el('signupJob').disabled = el('signupJob').hidden = next !== 'signup';
   const [title, submit] = modes[mode];
   const canSubmit = !!submit;
   el('authTitle').textContent = title;
@@ -140,12 +184,15 @@ function hideWork() {
   el('accountGate').hidden = false;
   work.clear();
   el('accountEmail').textContent = '';
+  el('jobForm').reset();
+  el('jobPanel').hidden=true;
+  el('jobPanel').open=false;
+  el('jobNotice').textContent=el('jobName').textContent='';
   for (const id of ['legacyPanel', 'syncIssue', 'syncAlert', 'failedSave']) el(id).hidden = true;
   for (const id of ['syncChoices', 'backupList', 'syncStatus', 'legacyStatus']) el(id).replaceChildren();
   for (const id of ['dataRecovery', 'accountBackups', 'birthdayAccount', 'premiumAccount']) el(id).open = false;
   el('managePremium').hidden = true;
   el('adminQuickActions').hidden = true;
-  el('accountRole').textContent = 'Standard';
   el('paypalOffers').hidden = false;
   el('premiumAccount').hidden = true;
   el('premiumStatus').textContent = '';
@@ -159,7 +206,8 @@ function hideWork() {
 
 function accountControls(visitor) {
   el('accountTitle').textContent = visitor ? 'Mode visiteur' : 'Mon compte';
-  el('accountRole').textContent = visitor ? 'Visiteur' : admin ? 'Administrateur · Premium' : 'Standard';
+  el('accountRole').textContent = visitor ? 'Visiteur' : active?.job?.job_title || 'Fonction à renseigner';
+  el('jobPanel').hidden = visitor;
   el('adminQuickActions').hidden = visitor || !admin;
   el('paypalOffers').hidden = !visitor && admin;
   el('inboxBell').hidden = visitor;
@@ -292,7 +340,6 @@ async function refreshPremium() {
   const request = (account.premiumRequest || 0) + 1;
   account.premiumRequest = request;
   if (account.admin) {
-    el('accountRole').textContent = 'Administrateur · Premium';
     el('premiumStatus').textContent = 'Accès Premium permanent (administration).';
     el('paypalOffers').hidden = true;
     return;
@@ -307,17 +354,14 @@ async function refreshPremium() {
     if (data?.premium_until && Date.parse(data.premium_until) > Date.now()) {
       const expiresAt = new Date(data.premium_until).toLocaleDateString('fr-FR');
       el('premiumStatus').textContent = 'Premium actif jusqu’au ' + expiresAt + '.';
-      el('accountRole').textContent = 'Premium';
       el('paypalOffers').hidden = true;
       return;
     }
     el('premiumStatus').textContent = 'Offre standard';
-    el('accountRole').textContent = 'Standard';
     el('paypalOffers').hidden = false;
   } catch {
     if (account === active && request === account.premiumRequest) {
       work.setPremium(null);
-      el('accountRole').textContent = 'Standard';
       el('paypalOffers').hidden = false;
       el('premiumStatus').textContent = 'Offre temporairement indisponible.';
     }
@@ -364,6 +408,7 @@ async function setup(session) {
     support = startSupport(client, user, admin, current);
     accountControls(false);
     el('accountEmail').textContent = user.email;
+    loadJob(active);
     el('workApp').hidden = false;
     el('accountGate').hidden = true;
     work.startTab();
@@ -488,7 +533,7 @@ el('authForm').onsubmit = async event => {
     let result;
     if (action === 'signup') {
       rememberEmailRoute();
-      result = await client.auth.signUp({ email, password, options: { emailRedirectTo: redirectTo } });
+      result = await client.auth.signUp({ email, password, options: { emailRedirectTo: redirectTo, data: { timepilot_job: jobValues('signup') } } });
     } else if (action === 'forgot') {
       rememberEmailRoute();
       result = await client.auth.resetPasswordForEmail(email, { redirectTo });

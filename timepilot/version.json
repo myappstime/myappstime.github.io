@@ -1,6 +1,14 @@
 {
-  "version": "1",
+  "version": "1.1",
   "history": [
+    {
+      "version": "1.1",
+      "title": "Profils professionnels",
+      "details": [
+        "Choisissez votre fonction à l’inscription ou dans Mon compte.",
+        "La fonction apparaît dans la gestion des membres."
+      ]
+    },
     {
       "version": "1",
       "title": "Retrait des profils personnels",
@@ -194,5 +202,5 @@
       ]
     }
   ],
-  "build": "timepilot-20261217-sans-profils"
+  "build": "timepilot-20261217-metiers-v1"
 }
