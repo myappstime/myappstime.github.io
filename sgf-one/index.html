@@ -123,18 +123,154 @@ button,.row{cursor:pointer}
 <button class="fab" id="fab" onclick="fab()" aria-label="Nouveau">+</button>
 <nav class="tabs" id="tb"></nav>
 <div id="sh"></div><div id="ts"></div>
+<style>
+#identity{width:min(450px,94vw);max-height:90dvh;padding:22px;border:none;border-radius:20px;background:var(--card);color:var(--tx);box-shadow:0 12px 60px #031e3550;overflow:auto}
+#identity::backdrop{background:#082339a8}
+#identity h2{margin:8px 0 14px;font-size:1.35rem}
+#identity .btn{width:100%;margin:7px 0}
+#identity [hidden]{display:none!important}
+#identity label{font-size:.92rem;display:block;margin:10px 0 4px}
+#identity small,#identity p{font-size:.89rem;line-height:1.45}
+#identity output{display:block;color:var(--tx);margin-top:8px}
+#identity button:disabled{opacity:.55}
+#identity .memberline{padding:10px 0;border-bottom:1px solid var(--bd);overflow-wrap:anywhere}
+.jobTag{display:inline-block;background:#d6f4ec;color:#09564f;border-radius:16px;padding:4px 10px;font-size:13px;font-weight:650;margin:4px 0}
+.accountLink{display:flex;align-items:center;text-align:left;gap:12px;width:100%;padding:14px;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:16px;font:inherit;margin:0 0 16px;overflow-wrap:anywhere}
+.accountIcon{background:#0b706d;color:white;display:grid;place-items:center;min-width:40px;height:40px;border-radius:50%;font-weight:bold}
+.accountLink small{display:block;color:var(--mut);margin-top:3px}
+</style>
+<dialog id="identity" aria-labelledby="accountHeading">
+<button type="button" class="bk" style="float:right;color:inherit;padding:0 9px;font-size:24px" aria-label="Fermer" onclick="closeIdentity()">×</button>
+<div class="eyebrow">SGF ONE</div><h2 id="accountHeading">Mon compte</h2>
+<form id="memberForm">
+<fieldset id="memberFields" style="padding:0;border:0;margin:0;min-width:0">
+<label>Prénom<input name="first_name" autocomplete="given-name" maxlength="60" required pattern=".*\S.*"></label>
+<label>Nom<input name="last_name" autocomplete="family-name" maxlength="60" required pattern=".*\S.*"></label>
+<label>Entreprise (facultatif)<input name="company" autocomplete="organization" maxlength="100"></label>
+<label>Fonction<select name="job_title" required><option value="">Choisir ma fonction</option><option>Directeur</option><option>Conducteur de travaux</option><option>Responsable technique SAV</option><option>Ouvrier</option><option>Manœuvre</option></select></label>
+<small class="mut">Dans une équipe, seuls vos nom, prénom et fonction sont partagés. La fonction ne donne aucun droit d’administration.</small>
+</fieldset>
+<fieldset id="credentials" style="padding:0;border:0;margin:0;min-width:0">
+<label>Adresse e-mail<input name="email" type="email" autocomplete="username" required></label>
+<label>Mot de passe<input name="password" type="password" minlength="8" required autocomplete="current-password"></label>
+<small>8 caractères minimum. Votre profil est enregistré en ligne. Les dossiers, rapports et plannings restent dans ce navigateur, séparés par compte. Pour retrouver les anciennes données locales, déconnectez-vous.</small>
+</fieldset>
+<button class="btn" id="accountSubmit">Enregistrer</button>
+</form>
+<output id="accountStatus" role="status"></output>
+<button type="button" class="btn o" id="accountSwitch"></button>
+<div id="myGroup"></div>
+<button type="button" class="btn o" id="accountExit" hidden onclick="signOutSGF()">Se déconnecter</button>
+</dialog>
+<script>
+const accountKey='sgfone-auth-v1'
+function savedSession(){try{return JSON.parse(localStorage.getItem(accountKey)||'null')}catch{return null}}
+const memberId=savedSession()?.user?.id||''
+const storageName='sgfone_web_v1'+(memberId?':'+memberId:'')
+let sgfClient,memberProfile=null,memberMode='login'
+const byId=id=>document.getElementById(id)
+async function accountClient(){
+ if(!sgfClient){
+ const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.8/+esm')
+ sgfClient=createClient('https://zuiqmbpmsieiioprtszq.supabase.co','sb_publishable_-bxpf7ZXckgZ0sXdGrQDRQ_ADvQlnVi',{auth:{storageKey:accountKey,detectSessionInUrl:false,flowType:'pkce'}})
+ }
+ return sgfClient
+}
+function memberCard(){
+ const p=memberProfile
+ return `<button class="accountLink" onclick="openIdentity()"><span class="accountIcon">${p?esc((p.first_name[0]+p.last_name[0]).toUpperCase()):'SG'}</span><span style="flex:1">${p?`<strong>${esc(p.first_name+' '+p.last_name)}</strong><br><span class="jobTag">${esc(p.job_title)}</span>`:memberId?'Mon profil professionnel':'<strong>Créer un compte</strong><small>ou se connecter à SGF One</small>'}</span><span>›</span></button>`
+}
+function refreshMember(){
+ document.querySelectorAll('.sgfProfile').forEach(e=>e.innerHTML=memberCard())
+ if(memberProfile&&typeof PN!=='undefined')PN[memberId]=memberProfile.first_name+' '+memberProfile.last_name
+}
+function closeIdentity(){byId('memberForm').elements.password.value='';byId('identity').close()}
+function accountMode(mode){
+ memberMode=mode
+ const f=byId('memberForm'),login=mode==='login',edit=mode==='edit'
+ byId('accountHeading').textContent=edit?'Mon profil professionnel':login?'Connexion':'Créer un compte'
+ byId('memberFields').hidden=byId('memberFields').disabled=login
+ byId('credentials').hidden=byId('credentials').disabled=edit
+ f.elements.password.value='';f.elements.password.autocomplete=login?'current-password':'new-password'
+ byId('accountSubmit').textContent=edit?'Enregistrer mon profil':login?'Se connecter':'Créer mon compte'
+ byId('accountSwitch').hidden=edit
+ byId('accountSwitch').textContent=login?'Créer un compte':'J’ai déjà un compte'
+ byId('accountSwitch').onclick=()=>accountMode(login?'signup':'login')
+ byId('accountExit').hidden=!edit
+ byId('accountStatus').textContent=''
+ if(edit)for(const k of ['first_name','last_name','company','job_title'])f.elements[k].value=memberProfile?.[k]||''
+}
+function openIdentity(){
+ accountMode(memberId?'edit':'signup')
+ byId('identity').showModal()
+ if(memberId&&memberProfile)groupAction()
+}
+async function restoreIdentity(){
+ if(!memberId)return
+ try{
+ const c=await accountClient(),{data,error}=await c.from('sgf_profiles').select('first_name,last_name,company,job_title').eq('id',memberId).maybeSingle()
+ if(error)throw error
+ memberProfile=data;refreshMember()
+ if(byId('identity').open&&!byId('memberForm').contains(document.activeElement)){accountMode('edit');if(data)groupAction()}
+ }catch{if(!savedSession())location.reload();else toast('Profil en ligne indisponible. Réessayez après connexion.')}
+}
+byId('memberForm').onsubmit=async e=>{
+ e.preventDefault()
+ const form=e.currentTarget,mode=memberMode,notice=byId('accountStatus')
+ const job=Object.fromEntries(['first_name','last_name','company','job_title'].map(k=>[k,form.elements[k].value.trim()]))
+ const email=form.elements.email.value.trim(),password=form.elements.password.value
+ byId('accountSubmit').disabled=byId('accountSwitch').disabled=true
+ notice.textContent='Connexion en cours…'
+ try{
+ const c=await accountClient()
+ if(mode==='edit'){
+ const {error}=await c.from('sgf_profiles').upsert({id:memberId,...job},{onConflict:'id'})
+ if(error)throw error
+ memberProfile=job;refreshMember();notice.textContent='Profil enregistré.';await groupAction();return
+ }
+ const result=mode==='signup'?await c.auth.signUp({email,password,options:{data:{sgf:job},emailRedirectTo:'https://myappstime.github.io/sgf-one/'}}):await c.auth.signInWithPassword({email,password})
+ if(result.error)throw result.error
+ if(result.data.session){location.reload();return}
+ accountMode('login')
+ notice.textContent='Vérifiez votre boîte mail et vos indésirables. Après confirmation, revenez ici pour vous connecter. Si vous avez déjà un compte, connectez-vous directement.'
+ }catch(err){
+ notice.textContent=err.status===429?'Trop de tentatives. Réessayez plus tard.':err.code==='email_not_confirmed'?'Confirmez votre adresse e-mail avant de vous connecter.':mode==='login'?'Connexion impossible. Vérifiez vos identifiants et votre connexion.':'Enregistrement impossible. Vérifiez les champs et votre connexion.'
+ }finally{byId('accountSubmit').disabled=byId('accountSwitch').disabled=false}
+}
+async function signOutSGF(){
+ try{await (await accountClient()).auth.signOut({scope:'local'})}catch{}
+ localStorage.removeItem(accountKey);location.reload()
+}
+window.addEventListener('storage',e=>{if(e.key===accountKey&&(savedSession()?.user?.id||'')!==memberId)location.reload()})
+async function groupAction(op='list',code=null){
+ const area=byId('myGroup')
+ if(op==='join')code=byId('inviteCode').value.trim()
+ if(['renew','remove','leave'].includes(op)&&!confirm({renew:'Invalider le code actuel et en générer un nouveau ?',remove:'Retirer ce membre de l’équipe ?',leave:'Quitter cette équipe ?'}[op]))return
+ try{
+ const {data,error}=await (await accountClient()).rpc('sgf_team',{op,code})
+ if(error)throw error
+ area.innerHTML='<h3>Mon équipe</h3>'+(data.members?`
+ ${data.invite?`<label>Code privé à transmettre aux collègues<input readonly id="teamKey" value="${esc(data.invite)}" onclick="this.select()"></label><button class="btn o" onclick="groupAction('renew')">Renouveler le code</button>`:''}
+ ${data.members.map(m=>`<div class="memberline"><strong>${esc(m.name)}</strong><br><span class="jobTag">${esc(m.job)}</span>${data.invite&&m.id!==memberId?` <button type="button" class="bk" style="color:inherit" data-person="${esc(m.id)}" onclick="groupAction('remove',this.dataset.person)">Retirer</button>`:''}</div>`).join('')}
+ ${data.invite?'':'<button class="btn o" onclick="groupAction(\'leave\')">Quitter l’équipe</button>'}`:`
+ <p>Créez une équipe pour obtenir un code d’invitation, ou rejoignez celle de votre entreprise. Seul l’annuaire est partagé.</p>
+ <button class="btn" onclick="groupAction('create')">Créer mon équipe</button><label>Code d’invitation<input id="inviteCode"></label><button class="btn o" onclick="groupAction('join')">Rejoindre l’équipe</button>`)
+ }catch{byId('accountStatus').textContent=op==='join'?'Code invalide ou connexion indisponible.':'Annuaire indisponible. Réessayez.'}
+}
+</script>
+
 <script>
 // Réglage facultatif : adresse de votre serveur IA (voir le guide). Laissez vide pour désactiver la rédaction par IA.
 window.APP_CONFIG={aiEndpoint:/*LOCAL*/false?"/ia":""};
 </script>
 <script>
 (function(){if(window.claude)return;
-const cfg=window.APP_CONFIG||{},K='sgfone_web_v1';let S={};try{S=JSON.parse(localStorage.getItem(K)||'{}')}catch(e){}
+const cfg=window.APP_CONFIG||{},K=storageName;let S={};try{S=JSON.parse(localStorage.getItem(K)||'{}')}catch(e){}
 const L={},clone=o=>JSON.parse(JSON.stringify(o)),save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){throw new Error('Stockage local plein')}};
 const docs=c=>Object.entries(S[c]||{}).map(([id,d])=>({id,data:()=>clone(d)})),emit=c=>(L[c]||[]).forEach(f=>setTimeout(()=>f({docs:docs(c)}),0)),cr=p=>{const i=p.indexOf('/');return[p.slice(0,i),p.slice(i+1)]};
 const db={mergePlan(list){const interv={...S.interv};for(const item of list)interv[item.id]={...interv[item.id],...item};const next={...S,interv};localStorage.setItem(K,JSON.stringify(next));S=next;emit('interv')},collection:c=>({onSnapshot(f){(L[c]=L[c]||[]).push(f);setTimeout(()=>f({docs:docs(c)}),0);return()=>{}},where(a,o,v){return{get:async()=>({docs:docs(c).filter(x=>x.data()[a]===v)})}}}),
  doc:p=>{const[c,id]=cr(p);return{set:async d=>{(S[c]=S[c]||{})[id]=clone(d);save();emit(c)},update:async d=>{const o=(S[c]||{})[id];if(!o)throw new Error('document introuvable');Object.assign(o,clone(d));save();emit(c)},delete:async()=>{if(S[c])delete S[c][id];save();emit(c)}}}};
-const user={id:async()=>'local-admin',canEdit:async()=>true,isOwner:async()=>true,profiles:async ids=>Object.fromEntries(ids.map(i=>[i,{name:i==='local-admin'?'Administrateur':null}])),search:async()=>[]};
+const user={id:async()=>memberId||'local-admin',canEdit:async()=>true,isOwner:async()=>true,profiles:async ids=>Object.fromEntries(ids.map(i=>[i,{name:i===memberId&&memberProfile?memberProfile.first_name+' '+memberProfile.last_name:i==='local-admin'?'Visiteur':i===memberId?'Mon compte':null}])),search:async()=>[]};
 const b64=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r({media_type:b.type||'image/jpeg',data:String(f.result).split(',')[1]});f.readAsDataURL(b)});
 const sample=cfg.aiEndpoint?Object.assign(async(prompt,o={})=>{const images=await Promise.all((o.images||[]).map(b64)),r=await fetch(cfg.aiEndpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt,images}),signal:o.signal});if(!r.ok)throw new Error('IA indisponible ('+r.status+')');const j=await r.json();if(o.onText)o.onText({text:j.text});return{text:j.text}},{limits:async()=>({images:{maxCount:10}})}):null;
 const downloads={save:async({filename,data})=>{const b=data instanceof Blob?data:new Blob([data]),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=filename;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}};
@@ -198,9 +334,9 @@ V.today=()=>{const d=iso(),it=D.interv.filter(i=>i.date===d&&vis(i)),rp=D.report
 V.rep=()=>{const l=D.reports.filter(rvis).sort((a,b)=>a.date<b.date?1:-1);return l.length?l.map(repRow).join(''):`<p class="empty">Aucun rapport</p>`};
 V.plan=()=>{const l=D.interv.filter(vis).sort((a,b)=>a.date<b.date?-1:1);return (lead()?`<p><button class="btn" onclick="push('newint',{})">Planifier une intervention</button>${adm()?` <button class="btn o" onclick="push('imp',{})">Import avancé</button>`:''}</p>`:'')+(l.length?l.map(intRow).join(''):`<p class="empty">Aucune intervention planifiée</p>`)};
 V.dos=()=>D.dossiers.length?D.dossiers.map(d=>row(esc(d.name),`${esc(d.addr||'')}${d.tel?' · '+esc(d.tel):''}`,'')).join(''):`<p class="empty">Aucun dossier client</p>`;
-V.spaces=()=>row('SGF Etancheité','Espace actif','');
-V.menu=()=>`<p class="sec">${esc(nm(ME))} · ${adm()?RL.admin:RL[ROLE]}</p>`+row('Nouveau rapport','',"push('newrep',{})")+row('Mes interventions','',"go('plan')")+row('Équipe du jour',lead()?'Ajouter des membres pour la journée':'Voir les membres',"push('team',{})")
- +(adm()?`<p class="sec">Administration</p>`+row('Utilisateurs et rôles',D.users.length+' personne(s)',"push('users')")+row('Dossiers clients','',"go('dos')")+row('Modèle de rapport','En-tête, pied de page, consignes IA',"push('tpl')")+row('Importer un planning (Excel)','',"push('imp',{})")+row('Devis (matériel)','Envoyer un devis pour un chantier',"push('dvs',{})")+row('Statistiques','',"push('stats')"):'');
+V.spaces=()=>memberCard()+row(esc(memberProfile?.company||'SGF One'),'Espace local','');
+V.menu=()=>`<p class="sec">${SIM?esc(nm(ME))+' · '+RL[ROLE]:'Espace de travail local'}</p>`+row('Nouveau rapport','',"push('newrep',{})")+row('Mes interventions','',"go('plan')")+row('Équipe du jour',lead()?'Ajouter des membres pour la journée':'Voir les membres',"push('team',{})")
+ +(adm()?`<p class="sec">Administration</p>`+row('Utilisateurs de démonstration',D.users.length+' personne(s)',"push('users')")+row('Dossiers clients','',"go('dos')")+row('Modèle de rapport','En-tête, pied de page, consignes IA',"push('tpl')")+row('Importer un planning (Excel)','',"push('imp',{})")+row('Devis (matériel)','Envoyer un devis pour un chantier',"push('dvs',{})")+row('Statistiques','',"push('stats')"):'');
 V.users=()=>D.users.map(u=>row(esc(nm(u.id))+(u.id===REAL?' (moi)':'')+(u.demo?' (test)':''),RL[u.role]||'',`roleSheet('${esc(u.id)}')`)).join('')+`<p class="sec">Utilisateurs de test</p><p><button class="btn o" onclick="mkDemo()">Créer François, Alex, Thomas, Anis</button> <button class="btn o" onclick="cf(this,rmDemo)">Supprimer les données de test</button></p>`+`<p class="sec">Ajouter une personne</p><input id="q" placeholder="Rechercher par nom" oninput="srch(this.value)"><div id="hits"></div><p class="mut">La personne doit d’abord être invitée avec le bouton Partager de l’artefact (niveau Contributeur). Pour nommer un administrateur, donnez-lui le niveau Éditeur.</p>`;
 async function srch(q){const h=await UA.search(q).catch(()=>[]);$('#hits').innerHTML=(h||[]).map(x=>{PN[x.id]=x.name||PN[x.id];return row(esc(x.name||'Utilisateur'),'',`roleSheet('${esc(x.id)}')`)}).join('')}
 function roleSheet(id){const b=(l,r)=>`<div class="row" onclick="setRole('${id}','${r}')"><b>${l}</b></div>`;$('#sh').innerHTML=`<div class="sheet" onclick="this.remove()"><div><p class="sec">${esc(nm(id))}</p>${b('Voir l’application comme cette personne','__sim')}${b('Chef','chef')}${b('Manœuvre','manoeuvre')}${b('Retirer de la liste','')}</div></div>`}
@@ -642,13 +778,13 @@ function resumeNotes(){
  $('#tx').value=R.text;prev();$('#tx').focus()
 }
 const homeView=V.today,menuView=V.menu
-V.today=()=>`<section class="summary"><svg viewBox="0 0 200 140" fill="none" stroke="#92defe" stroke-width="1.6"><path d="M0 140V85L90 39 200 89M28 140V94L90 62 200 111M90 62V140M116 140V93L170 119V140M122 53V17H145V64M0 120L90 76"/></svg>
+V.today=()=>`<div class="sgfProfile">${memberCard()}</div><section class="summary"><svg viewBox="0 0 200 140" fill="none" stroke="#92defe" stroke-width="1.6"><path d="M0 140V85L90 39 200 89M28 140V94L90 62 200 111M90 62V140M116 140V93L170 119V140M122 53V17H145V64M0 120L90 76"/></svg>
 <h2>${new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'}).replace(/^./,x=>x.toUpperCase())}</h2><div><span><strong>${D.interv.filter(i=>vis(i)&&i.date===iso()&&!i.done).length}</strong>À réaliser</span><span><strong>${D.reports.filter(r=>rvis(r)&&r.date===iso()).length}</strong>Rapports du jour</span></div></section>
-<p class="mut" style="font-size:13px">Enregistrement sur ce navigateur uniquement. Exportez vos sauvegardes depuis le menu.</p><div class="actions"><button class="btn" onclick="push('newrep',{})">Nouveau rapport</button>${lead()?`<button class="btn o" onclick="push('newint',{})">Planifier une intervention</button>`:''}</div>`+homeView()
-V.menu=()=>menuView()+`<p class="sec">Données de ce navigateur</p><p>Les données restent sur cet appareil. Conservez une copie de vos dossiers et photos.</p><button class="btn" onclick="backup()">Exporter une sauvegarde</button>`
+<p class="mut" style="font-size:13px">Rapports et planning enregistrés sur ce navigateur uniquement. Exportez vos sauvegardes depuis le menu.</p><div class="actions"><button class="btn" onclick="push('newrep',{})">Nouveau rapport</button>${lead()?`<button class="btn o" onclick="push('newint',{})">Planifier une intervention</button>`:''}</div>`+homeView()
+V.menu=()=>`<div class="sgfProfile">${memberCard()}</div>`+menuView()+`<p class="sec">Données de ce navigateur</p><p>Les données restent sur cet appareil. Conservez une copie de vos dossiers et photos.</p><button class="btn" onclick="backup()">Exporter une sauvegarde</button>`
 function backup(){
  const a=document.createElement('a')
- a.href=URL.createObjectURL(new Blob([localStorage.getItem('sgfone_web_v1')||'{}'],{type:'application/json'}))
+ a.href=URL.createObjectURL(new Blob([localStorage.getItem(storageName)||'{}'],{type:'application/json'}))
  a.download='interventions-'+iso()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
 }
 async function sheets(file){
@@ -709,4 +845,5 @@ V.rep=()=>`<section class="panel"><div class="eyebrow">RAPPORTS D’INTERVENTION
 
 $('#tb').innerHTML=TABS.map(([k,l])=>`<button data-t="${k}" onclick="go('${k}')">${ico(k)}${l}</button>`).join('');
 $('#m').innerHTML='<p class="empty">Chargement…</p>';
+restoreIdentity();
 </script></body></html>
