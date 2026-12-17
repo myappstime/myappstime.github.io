@@ -155,10 +155,6 @@ export function startSupport(client, user, admin, current) {
       if (member) next.unshift(member);
     }
     const ids = (reset ? next : data).map(member => member.user_id);
-    const jobs=ids.length?await client.from('ht_job_profiles').select('user_id,first_name,last_name,company,job_title').in('user_id',ids):{data:[]};
-    if(!valid())return;
-    const profiles=new Map((jobs.data||[]).map(j=>[j.user_id,j]));
-    for(const m of next)if(profiles.has(m.user_id))m.job=profiles.get(m.user_id);
     const expiries = ids.length ? await client.rpc('ht_member_premium_status', { member_ids: ids }) : { data: [] };
     if (!valid()) return;
     const access = new Map((expiries.data || []).map(row => [row.user_id, row.premium_until]));
@@ -210,7 +206,7 @@ export function startSupport(client, user, admin, current) {
 
       function updateAccess() {
         const days = remainingDays(member.premiumUntil);
-        badge.textContent = member.job?.job_title || (jobs.error?'Fonction indisponible':'Fonction à renseigner');
+        badge.textContent = member.premiumUntil === undefined ? 'Statut indisponible' : days ? '♛ Premium' : 'Standard';
         badge.classList.toggle('member-tier-active', days > 0);
         row.classList.toggle('member-premium', days > 0);
         row.dataset.tier=member.premiumUntil===undefined?'unknown':days?'premium':'standard';
@@ -260,13 +256,11 @@ export function startSupport(client, user, admin, current) {
       label.append(duration);
       controls.append(label, add, remove);
       detail.append(controls);
-      const username=member.job?[member.job.first_name,member.job.last_name].join(' '):member.email.split('@')[0] || 'Membre';
-      row.dataset.email+=' '+[username,member.job?.company,member.job?.job_title].join(' ').toLocaleLowerCase('fr-FR');
+      const username=member.email.split('@')[0] || 'Membre';
       const avatar=node('span',username.slice(0,2).toLocaleUpperCase('fr-FR'),'member-avatar');
       avatar.setAttribute('aria-hidden','true');
       const person=node('div','','member-person');
       person.append(node('strong',username),node('small',member.email,'account-email'));
-      if(member.job?.company)person.append(node('small',member.job.company));
       identity.append(avatar,person,badge);
       buttons.append(contact, suspend);
       row.append(identity,expiry,node('p', (member.suspended ? 'Suspendu' : 'Actif') + ' · Inscription le ' + date(member.created_at)), detail,buttons);
