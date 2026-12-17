@@ -117,13 +117,21 @@ button,.row{cursor:pointer}
 </style>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script></head>
-<body>
+<body class="locked">
 <header class="top"><button class="bk" id="bk"></button><h1 id="t"></h1><span class="sgf">SGF <b>One</b></span></header>
 <main id="m"></main>
 <button class="fab" id="fab" onclick="fab()" aria-label="Nouveau">+</button>
 <nav class="tabs" id="tb"></nav>
 <div id="sh"></div><div id="ts"></div>
 <style>
+body.locked{background:linear-gradient(145deg,#102f48,#04685f);min-height:100dvh}
+body.locked>:not(#identity):not(script):not(style){display:none!important}
+body.locked #identity::backdrop{background:transparent}
+body.locked #identity{border-top:5px solid #21bca7}
+body.locked #identity .eyebrow{font-size:20px;letter-spacing:-.03em}
+.personSGF[hidden]{display:none!important}
+.memberline{padding:12px 0;border-top:1px solid var(--bd)}
+.personSGF,.memberline{overflow-wrap:anywhere}
 #identity{width:min(450px,94vw);max-height:90dvh;padding:22px;border:none;border-radius:20px;background:var(--card);color:var(--tx);box-shadow:0 12px 60px #031e3550;overflow:auto}
 #identity::backdrop{background:#082339a8}
 #identity h2{margin:8px 0 14px;font-size:1.35rem}
@@ -140,20 +148,20 @@ button,.row{cursor:pointer}
 .accountLink small{display:block;color:var(--mut);margin-top:3px}
 </style>
 <dialog id="identity" aria-labelledby="accountHeading">
-<button type="button" class="bk" style="float:right;color:inherit;padding:0 9px;font-size:24px" aria-label="Fermer" onclick="closeIdentity()">×</button>
+<button type="button" class="bk" style="float:right;color:inherit;padding:0 9px;font-size:24px" id="closeAccount" hidden aria-label="Fermer" onclick="closeIdentity()">×</button>
 <div class="eyebrow">SGF ONE</div><h2 id="accountHeading">Mon compte</h2>
 <form id="memberForm">
 <fieldset id="memberFields" style="padding:0;border:0;margin:0;min-width:0">
 <label>Prénom<input name="first_name" autocomplete="given-name" maxlength="60" required pattern=".*\S.*"></label>
 <label>Nom<input name="last_name" autocomplete="family-name" maxlength="60" required pattern=".*\S.*"></label>
 <label>Entreprise (facultatif)<input name="company" autocomplete="organization" maxlength="100"></label>
-<label>Fonction<select name="job_title" required><option value="">Choisir ma fonction</option><option>Directeur</option><option>Conducteur de travaux</option><option>Responsable technique SAV</option><option>Ouvrier</option><option>Manœuvre</option></select></label>
+<span id="memberJob" class="jobTag">Fonction attribuée par un administrateur</span>
 <small class="mut">Dans une équipe, seuls vos nom, prénom et fonction sont partagés. La fonction ne donne aucun droit d’administration.</small>
 </fieldset>
 <fieldset id="credentials" style="padding:0;border:0;margin:0;min-width:0">
 <label>Adresse e-mail<input name="email" type="email" autocomplete="username" required></label>
 <label>Mot de passe<input name="password" type="password" minlength="8" required autocomplete="current-password"></label>
-<small>8 caractères minimum. Votre profil est enregistré en ligne. Les dossiers, rapports et plannings restent dans ce navigateur, séparés par compte. Pour retrouver les anciennes données locales, déconnectez-vous.</small>
+<small>8 caractères minimum. Votre profil est enregistré en ligne. Les dossiers, rapports et plannings restent dans ce navigateur, séparés par compte.</small>
 </fieldset>
 <button class="btn" id="accountSubmit">Enregistrer</button>
 </form>
@@ -164,27 +172,28 @@ button,.row{cursor:pointer}
 </dialog>
 <script>
 const accountKey='sgfone-auth-v1'
-function savedSession(){try{return JSON.parse(localStorage.getItem(accountKey)||'null')}catch{return null}}
-const memberId=savedSession()?.user?.id||''
-const storageName='sgfone_web_v1'+(memberId?':'+memberId:'')
+let memberId='',storageName=''
+try{localStorage.removeItem(accountKey)}catch{}
 let sgfClient,memberProfile=null,memberMode='login'
 const byId=id=>document.getElementById(id)
 async function accountClient(){
  if(!sgfClient){
  const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.8/+esm')
- sgfClient=createClient('https://zuiqmbpmsieiioprtszq.supabase.co','sb_publishable_-bxpf7ZXckgZ0sXdGrQDRQ_ADvQlnVi',{auth:{storageKey:accountKey,detectSessionInUrl:false,flowType:'pkce'}})
+ sgfClient=createClient('https://zuiqmbpmsieiioprtszq.supabase.co','sb_publishable_-bxpf7ZXckgZ0sXdGrQDRQ_ADvQlnVi',{auth:{storageKey:accountKey,persistSession:false,detectSessionInUrl:false,flowType:'pkce'}})
  }
  return sgfClient
 }
 function memberCard(){
  const p=memberProfile
- return `<button class="accountLink" onclick="openIdentity()"><span class="accountIcon">${p?esc((p.first_name[0]+p.last_name[0]).toUpperCase()):'SG'}</span><span style="flex:1">${p?`<strong>${esc(p.first_name+' '+p.last_name)}</strong><br><span class="jobTag">${esc(p.job_title)}</span>`:memberId?'Mon profil professionnel':'<strong>Créer un compte</strong><small>ou se connecter à SGF One</small>'}</span><span>›</span></button>`
+ return `<button class="accountLink" onclick="openIdentity()"><span class="accountIcon">${p?esc((p.first_name[0]+p.last_name[0]).toUpperCase()):'SG'}</span><span style="flex:1">${p?`<strong>${esc(p.first_name+' '+p.last_name)}</strong><br><span class="jobTag">${esc(p.job_title||'Fonction à attribuer')}</span>`:memberId?'Mon profil professionnel':'<strong>Créer un compte</strong><small>ou se connecter à SGF One</small>'}</span><span>›</span></button>`
 }
 function refreshMember(){
  document.querySelectorAll('.sgfProfile').forEach(e=>e.innerHTML=memberCard())
  if(memberProfile&&typeof PN!=='undefined')PN[memberId]=memberProfile.first_name+' '+memberProfile.last_name
 }
-function closeIdentity(){byId('memberForm').elements.password.value='';byId('identity').close()}
+let directory={admin:false,people:[],teams:[]},unlocked=false
+function closeIdentity(){if(unlocked){byId('memberForm').elements.password.value='';byId('identity').close()}}
+byId('identity').addEventListener('cancel',e=>{if(!unlocked)e.preventDefault()})
 function accountMode(mode){
  memberMode=mode
  const f=byId('memberForm'),login=mode==='login',edit=mode==='edit'
@@ -196,88 +205,83 @@ function accountMode(mode){
  byId('accountSwitch').hidden=edit
  byId('accountSwitch').textContent=login?'Créer un compte':'J’ai déjà un compte'
  byId('accountSwitch').onclick=()=>accountMode(login?'signup':'login')
- byId('accountExit').hidden=!edit
+ byId('accountExit').hidden=!edit;byId('closeAccount').hidden=!edit
  byId('accountStatus').textContent=''
- if(edit)for(const k of ['first_name','last_name','company','job_title'])f.elements[k].value=memberProfile?.[k]||''
+ if(edit){
+ for(const k of ['first_name','last_name','company'])f.elements[k].value=memberProfile?.[k]||''
+ byId('memberJob').textContent=(memberProfile?.job_title||'Fonction à attribuer')+(directory.admin?' · Administrateur':'')
+ }
 }
-function openIdentity(){
- accountMode(memberId?'edit':'signup')
- byId('identity').showModal()
- if(memberId&&memberProfile)groupAction()
+function openIdentity(){accountMode(unlocked?'edit':'login');byId('identity').showModal()}
+async function directoryRequest(op='list',target=null,gid=null,val=null){
+ const {data,error}=await sgfClient.rpc('sgf_directory',{op,target,gid,val})
+ if(error||!data?.profile)throw error||Error('missing profile')
+ directory=data;memberProfile=data.profile
+ if(unlocked){syncMembers();refreshMember()}
 }
-async function restoreIdentity(){
- if(!memberId)return
- try{
- const c=await accountClient(),{data,error}=await c.from('sgf_profiles').select('first_name,last_name,company,job_title').eq('id',memberId).maybeSingle()
- if(error)throw error
- memberProfile=data;refreshMember()
- if(byId('identity').open&&!byId('memberForm').contains(document.activeElement)){accountMode('edit');if(data)groupAction()}
- }catch{if(!savedSession())location.reload();else toast('Profil en ligne indisponible. Réessayez après connexion.')}
+async function startSession(client){
+ const {data,error}=await client.auth.getUser()
+ if(error||!data.user?.email_confirmed_at)throw Error('invalid_session')
+ await directoryRequest()
+ if(directory.profile.id!==data.user.id)throw Error('invalid_session')
+ memberId=data.user.id;storageName='sgfone_web_v1:'+memberId
+ for(const block of document.querySelectorAll('script[data-sgf]')){
+ const script=document.createElement('script');script.textContent=block.textContent;document.body.appendChild(script)
+ }
+ unlocked=true;document.body.classList.remove('locked');closeIdentity()
+ client.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT')lockAgain()})
 }
+function lockAgain(){if(!unlocked)return;unlocked=false;document.body.classList.add('locked');location.reload()}
+async function signOutSGF(){
+ document.body.classList.add('locked');byId('identity').close()
+ try{await sgfClient.auth.signOut({scope:'local'})}finally{lockAgain()}
+}
+window.addEventListener('pageshow',e=>{if(e.persisted)lockAgain()})
 byId('memberForm').onsubmit=async e=>{
  e.preventDefault()
  const form=e.currentTarget,mode=memberMode,notice=byId('accountStatus')
- const job=Object.fromEntries(['first_name','last_name','company','job_title'].map(k=>[k,form.elements[k].value.trim()]))
+ const job=Object.fromEntries(['first_name','last_name','company'].map(k=>[k,form.elements[k].value.trim()]))
  const email=form.elements.email.value.trim(),password=form.elements.password.value
  byId('accountSubmit').disabled=byId('accountSwitch').disabled=true
- notice.textContent='Connexion en cours…'
+ notice.textContent='Veuillez patienter…'
  try{
  const c=await accountClient()
  if(mode==='edit'){
- const {error}=await c.from('sgf_profiles').upsert({id:memberId,...job},{onConflict:'id'})
+ const {error}=await c.from('sgf_profiles').update(job).eq('id',memberId)
  if(error)throw error
- memberProfile=job;refreshMember();notice.textContent='Profil enregistré.';await groupAction();return
+ await directoryRequest();notice.textContent='Profil enregistré.';return
  }
  const result=mode==='signup'?await c.auth.signUp({email,password,options:{data:{sgf:job},emailRedirectTo:'https://myappstime.github.io/sgf-one/'}}):await c.auth.signInWithPassword({email,password})
  if(result.error)throw result.error
- if(result.data.session){location.reload();return}
+ if(result.data.session){await startSession(c);return}
  accountMode('login')
- notice.textContent='Vérifiez votre boîte mail et vos indésirables. Après confirmation, revenez ici pour vous connecter. Si vous avez déjà un compte, connectez-vous directement.'
+ notice.textContent='Consultez votre messagerie et vos indésirables. Confirmez votre adresse, puis revenez ici pour vous connecter.'
  }catch(err){
- notice.textContent=err.status===429?'Trop de tentatives. Réessayez plus tard.':err.code==='email_not_confirmed'?'Confirmez votre adresse e-mail avant de vous connecter.':mode==='login'?'Connexion impossible. Vérifiez vos identifiants et votre connexion.':'Enregistrement impossible. Vérifiez les champs et votre connexion.'
+ notice.textContent=err.status===429?'Trop de tentatives. Réessayez plus tard.':err.code==='email_not_confirmed'?'Confirmez votre adresse e-mail avant de vous connecter.':mode==='login'?'Connexion impossible. Vérifiez vos identifiants et votre connexion.':'Enregistrement impossible. Vérifiez vos informations et votre connexion.'
  }finally{byId('accountSubmit').disabled=byId('accountSwitch').disabled=false}
 }
-async function signOutSGF(){
- try{await (await accountClient()).auth.signOut({scope:'local'})}catch{}
- localStorage.removeItem(accountKey);location.reload()
-}
-window.addEventListener('storage',e=>{if(e.key===accountKey&&(savedSession()?.user?.id||'')!==memberId)location.reload()})
-async function groupAction(op='list',code=null){
- const area=byId('myGroup')
- if(op==='join')code=byId('inviteCode').value.trim()
- if(['renew','remove','leave'].includes(op)&&!confirm({renew:'Invalider le code actuel et en générer un nouveau ?',remove:'Retirer ce membre de l’équipe ?',leave:'Quitter cette équipe ?'}[op]))return
- try{
- const {data,error}=await (await accountClient()).rpc('sgf_team',{op,code})
- if(error)throw error
- area.innerHTML='<h3>Mon équipe</h3>'+(data.members?`
- ${data.invite?`<label>Code privé à transmettre aux collègues<input readonly id="teamKey" value="${esc(data.invite)}" onclick="this.select()"></label><button class="btn o" onclick="groupAction('renew')">Renouveler le code</button>`:''}
- ${data.members.map(m=>`<div class="memberline"><strong>${esc(m.name)}</strong><br><span class="jobTag">${esc(m.job)}</span>${data.invite&&m.id!==memberId?` <button type="button" class="bk" style="color:inherit" data-person="${esc(m.id)}" onclick="groupAction('remove',this.dataset.person)">Retirer</button>`:''}</div>`).join('')}
- ${data.invite?'':'<button class="btn o" onclick="groupAction(\'leave\')">Quitter l’équipe</button>'}`:`
- <p>Créez une équipe pour obtenir un code d’invitation, ou rejoignez celle de votre entreprise. Seul l’annuaire est partagé.</p>
- <button class="btn" onclick="groupAction('create')">Créer mon équipe</button><label>Code d’invitation<input id="inviteCode"></label><button class="btn o" onclick="groupAction('join')">Rejoindre l’équipe</button>`)
- }catch{byId('accountStatus').textContent=op==='join'?'Code invalide ou connexion indisponible.':'Annuaire indisponible. Réessayez.'}
-}
+openIdentity()
 </script>
 
 <script>
 // Réglage facultatif : adresse de votre serveur IA (voir le guide). Laissez vide pour désactiver la rédaction par IA.
 window.APP_CONFIG={aiEndpoint:/*LOCAL*/false?"/ia":""};
 </script>
-<script>
-(function(){if(window.claude)return;
+<script type="text/plain" data-sgf>
+(function(){
 const cfg=window.APP_CONFIG||{},K=storageName;let S={};try{S=JSON.parse(localStorage.getItem(K)||'{}')}catch(e){}
 const L={},clone=o=>JSON.parse(JSON.stringify(o)),save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){throw new Error('Stockage local plein')}};
 const docs=c=>Object.entries(S[c]||{}).map(([id,d])=>({id,data:()=>clone(d)})),emit=c=>(L[c]||[]).forEach(f=>setTimeout(()=>f({docs:docs(c)}),0)),cr=p=>{const i=p.indexOf('/');return[p.slice(0,i),p.slice(i+1)]};
 const db={mergePlan(list){const interv={...S.interv};for(const item of list)interv[item.id]={...interv[item.id],...item};const next={...S,interv};localStorage.setItem(K,JSON.stringify(next));S=next;emit('interv')},collection:c=>({onSnapshot(f){(L[c]=L[c]||[]).push(f);setTimeout(()=>f({docs:docs(c)}),0);return()=>{}},where(a,o,v){return{get:async()=>({docs:docs(c).filter(x=>x.data()[a]===v)})}}}),
  doc:p=>{const[c,id]=cr(p);return{set:async d=>{(S[c]=S[c]||{})[id]=clone(d);save();emit(c)},update:async d=>{const o=(S[c]||{})[id];if(!o)throw new Error('document introuvable');Object.assign(o,clone(d));save();emit(c)},delete:async()=>{if(S[c])delete S[c][id];save();emit(c)}}}};
-const user={id:async()=>memberId||'local-admin',canEdit:async()=>true,isOwner:async()=>true,profiles:async ids=>Object.fromEntries(ids.map(i=>[i,{name:i===memberId&&memberProfile?memberProfile.first_name+' '+memberProfile.last_name:i==='local-admin'?'Visiteur':i===memberId?'Mon compte':null}])),search:async()=>[]};
+const user={id:async()=>memberId,canEdit:async()=>directory.admin,isOwner:async()=>directory.admin,profiles:async ids=>Object.fromEntries(directory.people.map(p=>[p.id,{name:p.name}]))};
 const b64=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r({media_type:b.type||'image/jpeg',data:String(f.result).split(',')[1]});f.readAsDataURL(b)});
 const sample=cfg.aiEndpoint?Object.assign(async(prompt,o={})=>{const images=await Promise.all((o.images||[]).map(b64)),r=await fetch(cfg.aiEndpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt,images}),signal:o.signal});if(!r.ok)throw new Error('IA indisponible ('+r.status+')');const j=await r.json();if(o.onText)o.onText({text:j.text});return{text:j.text}},{limits:async()=>({images:{maxCount:10}})}):null;
 const downloads={save:async({filename,data})=>{const b=data instanceof Blob?data:new Blob([data]),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=filename;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}};
 window.claude={use:async n=>({db,user,sample,downloads})[n]||null};
 })();
 </script>
-<script>
+<script type="text/plain" data-sgf>
 const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9),iso=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),fd=s=>(s||'').split('-').reverse().join('/');
 
@@ -286,7 +290,7 @@ let DB=null,UA=null,ME='',REAL='',SIM=null,EDIT=false,ROLE='manoeuvre',D={users:
 const nm=id=>PN[id]||'Utilisateur',adm=()=>ROLE==='admin',lead=()=>ROLE!=='manoeuvre',RL={admin:'Administrateur',chef:'Chef',manoeuvre:'Manœuvre'};
 const team=(d,c)=>D.teams.find(t=>t.id===d+'_'+c);
 const vis=i=>adm()||i.team===ME||i.who===ME||(i.wn&&nz(nm(ME)).includes(nz(i.wn)))||((team(i.date,i.team)||{}).members||[]).includes(ME),rvis=r=>lead()||r.by===ME;
-const tdy=()=>{if(adm())return[...new Set([ME,...D.users.map(u=>u.id)])];const t=D.teams.find(x=>x.date===iso()&&(x.chef===ME||(x.members||[]).includes(ME)));return t?[t.chef,...(t.members||[])]:[ME]};
+const tdy=()=>[...new Set([ME,...directory.teams.filter(t=>t.ids.includes(ME)).flatMap(t=>t.ids)])];
 function toast(m){const e=$('#ts');e.textContent=m;e.style.opacity=1;clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.opacity=0,2800)}
 let sample=null,lim=null,R={photos:[],text:''},ctrl=null,ldT;
 const wr=(p,d)=>DB.doc(p).set(d).catch(e=>{toast('Écriture refusée');throw e});
@@ -301,13 +305,13 @@ function ld(){clearTimeout(ldT);ldT=setTimeout(async()=>{ROLE=SIM?((D.users.find
  if(!DB||!UA){$('#m').innerHTML='<p class="empty">Connexion requise : ouvrez cette page avec votre compte Claude, après invitation par l’administrateur.</p>';return}
  ME=await UA.id();REAL=ME;EDIT=await UA.canEdit();
  const sub=(p,f)=>DB.collection(p).onSnapshot(s=>{f(s.docs);ld()},()=>toast('Synchronisation interrompue')),mp=d=>d.map(x=>({id:x.id,...x.data()}));
- sub('users',d=>D.users=mp(d));sub('dossiers',d=>D.dossiers=mp(d));sub('interv',d=>D.interv=mp(d));sub('reports',d=>D.reports=mp(d));sub('teams',d=>D.teams=mp(d));
+ syncMembers();sub('dossiers',d=>D.dossiers=mp(d));sub('interv',d=>D.interv=mp(d));sub('reports',d=>D.reports=mp(d));sub('teams',d=>D.teams=mp(d));
  sub('settings',d=>{const m=d.find(x=>x.id==='main'),c=d.find(x=>x.id==='colors');D.ia=(m&&m.data().ia)||IA0;D.cmap=c?c.data().m||{}:{}});ld()})();
 async function dl(name,data){try{const d=await claude.use('downloads');if(!d)return toast('Téléchargement indisponible ici');await d.save({filename:name,data})}catch(e){if(!e||e.code!=='declined')toast('Échec du téléchargement')}}
 const IC={today:'<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',rep:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',plan:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/>',dos:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',menu:'<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'};
 const ico=k=>`<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${IC[k]}</svg>`;
 const TABS=[['today','Aujourd’hui'],['rep','Rapports'],['plan','Planning'],['dos','Dossiers'],['menu','Menu']];
-const T={today:'Aujourd’hui',rep:'Rapports',plan:'Planning',dos:'Dossiers',menu:'Menu',spaces:'Espaces',users:'Utilisateurs',tpl:'Modèle de rapport',stats:'Statistiques',imp:'Importer un planning',iv:'Intervention',dvs:'Devis',team:'Équipe du jour',newrep:'Rapport',newint:'Intervention',newdos:'Nouveau dossier',repv:'Rapport'};
+const T={today:'Aujourd’hui',rep:'Rapports',plan:'Planning',dos:'Dossiers',menu:'Menu',spaces:'Espaces',users:'Rôles et accès',tpl:'Modèle de rapport',stats:'Statistiques',imp:'Importer un planning',iv:'Intervention',dvs:'Devis',team:'Équipes',newrep:'Rapport',newint:'Intervention',newdos:'Nouveau dossier',repv:'Rapport'};
 let S={tab:'today',st:[]};const V={},A={};
 const cur=()=>S.st[S.st.length-1]||{v:S.tab};
 const go=t=>{S.tab=t;S.st=[];draw()},push=(v,p)=>{S.st.push({v,p});draw()},back=()=>{S.st.pop();draw()};
@@ -335,20 +339,59 @@ V.rep=()=>{const l=D.reports.filter(rvis).sort((a,b)=>a.date<b.date?1:-1);return
 V.plan=()=>{const l=D.interv.filter(vis).sort((a,b)=>a.date<b.date?-1:1);return (lead()?`<p><button class="btn" onclick="push('newint',{})">Planifier une intervention</button>${adm()?` <button class="btn o" onclick="push('imp',{})">Import avancé</button>`:''}</p>`:'')+(l.length?l.map(intRow).join(''):`<p class="empty">Aucune intervention planifiée</p>`)};
 V.dos=()=>D.dossiers.length?D.dossiers.map(d=>row(esc(d.name),`${esc(d.addr||'')}${d.tel?' · '+esc(d.tel):''}`,'')).join(''):`<p class="empty">Aucun dossier client</p>`;
 V.spaces=()=>memberCard()+row(esc(memberProfile?.company||'SGF One'),'Espace local','');
-V.menu=()=>`<p class="sec">${SIM?esc(nm(ME))+' · '+RL[ROLE]:'Espace de travail local'}</p>`+row('Nouveau rapport','',"push('newrep',{})")+row('Mes interventions','',"go('plan')")+row('Équipe du jour',lead()?'Ajouter des membres pour la journée':'Voir les membres',"push('team',{})")
- +(adm()?`<p class="sec">Administration</p>`+row('Utilisateurs de démonstration',D.users.length+' personne(s)',"push('users')")+row('Dossiers clients','',"go('dos')")+row('Modèle de rapport','En-tête, pied de page, consignes IA',"push('tpl')")+row('Importer un planning (Excel)','',"push('imp',{})")+row('Devis (matériel)','Envoyer un devis pour un chantier',"push('dvs',{})")+row('Statistiques','',"push('stats')"):'');
-V.users=()=>D.users.map(u=>row(esc(nm(u.id))+(u.id===REAL?' (moi)':'')+(u.demo?' (test)':''),RL[u.role]||'',`roleSheet('${esc(u.id)}')`)).join('')+`<p class="sec">Utilisateurs de test</p><p><button class="btn o" onclick="mkDemo()">Créer François, Alex, Thomas, Anis</button> <button class="btn o" onclick="cf(this,rmDemo)">Supprimer les données de test</button></p>`+`<p class="sec">Ajouter une personne</p><input id="q" placeholder="Rechercher par nom" oninput="srch(this.value)"><div id="hits"></div><p class="mut">La personne doit d’abord être invitée avec le bouton Partager de l’artefact (niveau Contributeur). Pour nommer un administrateur, donnez-lui le niveau Éditeur.</p>`;
-async function srch(q){const h=await UA.search(q).catch(()=>[]);$('#hits').innerHTML=(h||[]).map(x=>{PN[x.id]=x.name||PN[x.id];return row(esc(x.name||'Utilisateur'),'',`roleSheet('${esc(x.id)}')`)}).join('')}
-function roleSheet(id){const b=(l,r)=>`<div class="row" onclick="setRole('${id}','${r}')"><b>${l}</b></div>`;$('#sh').innerHTML=`<div class="sheet" onclick="this.remove()"><div><p class="sec">${esc(nm(id))}</p>${b('Voir l’application comme cette personne','__sim')}${b('Chef','chef')}${b('Manœuvre','manoeuvre')}${b('Retirer de la liste','')}</div></div>`}
-function setRole(id,r){if(r==='__sim')return simAs(id);const u=D.users.find(x=>x.id===id)||{},d={role:r};if(u.name){d.name=u.name;d.demo=true};(r?wr('users/'+id,d):DB.doc('users/'+id).delete()).then(()=>draw(),()=>{})}
+V.menu=()=>`<p class="sec">${SIM?esc(nm(ME))+' · '+RL[ROLE]:'Espace de travail local'}</p>`+row('Nouveau rapport','',"push('newrep',{})")+row('Mes interventions','',"go('plan')")+row('Équipes',adm()?'Ajouter ou retirer des membres':'Voir mes équipes',"push('team',{})")
+ +(adm()?`<p class="sec">Administration</p>`+row('Rôles et accès',D.users.length+' personne(s)',"push('users')")+row('Dossiers clients','',"go('dos')")+row('Modèle de rapport','En-tête, pied de page, consignes IA',"push('tpl')")+row('Importer un planning (Excel)','',"push('imp',{})")+row('Devis (matériel)','Envoyer un devis pour un chantier',"push('dvs',{})")+row('Statistiques','',"push('stats')"):'');
+const jobTitles=['Directeur','Conducteur de travaux','Responsable technique SAV','Ouvrier','Manœuvre']
+function syncMembers(){
+ EDIT=directory.admin
+ D.users=directory.people.map(p=>({...p,role:p.admin?'admin':jobTitles.slice(0,3).includes(p.job)?'chef':'manoeuvre'}))
+ for(const p of D.users)PN[p.id]=p.name
+ ROLE=EDIT?'admin':D.users.find(p=>p.id===ME)?.role||'manoeuvre'
+}
+let chosenTeam='',networkBusy=false
+async function manage(op,target=null,gid=null,val=null){
+ if(networkBusy||(!directory.admin&&op!=='list'))return
+ if(op==='create'&&!val?.trim())return toast('Indiquez le nom de l’équipe')
+ if(op==='add'&&!target)return toast('Sélectionnez un membre')
+ if(['promote','demote','remove'].includes(op)){
+ const p=directory.people.find(x=>x.id===target)
+ const label=op==='promote'?'Donner tous les droits d’administration à':op==='demote'?'Retirer les droits d’administration de':'Retirer de cette équipe'
+ if(!p||!confirm(label+' '+p.name+' ('+p.email+') ?'))return
+ }
+ networkBusy=true
+ try{
+ const before=directory.teams.map(t=>t.id)
+ await directoryRequest(op,target,gid,val)
+ if(op==='create')chosenTeam=directory.teams.find(t=>!before.includes(t.id))?.id||''
+ if(['team','users','menu'].includes(cur().v)){cur().keep=true;draw()}
+ toast(op==='list'?'Liste actualisée':'Modification enregistrée')
+ }catch(e){toast('Modification refusée ou connexion indisponible. Actualisez la liste.')}
+ finally{networkBusy=false}
+}
+const refreshPeople=()=>'<button class="btn o" onclick="manage(\'list\')">Actualiser</button>'
+V.users=()=>!directory.admin?'<p>Accès réservé aux administrateurs.</p>':`
+<section class="panel"><div class="eyebrow">ADMINISTRATION</div><h2>Rôles et accès</h2>
+<p class="mut">La fonction décrit le métier. Seuls les administrateurs gèrent les droits et les équipes.</p>
+<button class="btn" onclick="push('team',{})">Gérer les équipes</button> ${refreshPeople()}
+<input type="search" placeholder="Rechercher un nom ou un e-mail" aria-label="Rechercher un membre" oninput="document.querySelectorAll('.personSGF').forEach(p=>p.hidden=!nz(p.dataset.person).includes(nz(this.value)))"></section>`+
+ directory.people.map(p=>`<section class="panel personSGF" data-person="${esc(p.name+' '+p.email)}"><strong>${esc(p.name)}</strong> ${p.admin?'<span class="jobTag">Administrateur</span>':''}<br><small>${esc(p.email)}</small>
+<label>Fonction<select id="job-${p.id}"><option value="">Fonction à attribuer</option>${jobTitles.map(t=>`<option ${t===p.job?'selected':''}>${t}</option>`).join('')}</select></label>
+<button class="btn" onclick="manage('role','${p.id}',null,byId('job-${p.id}').value)">Enregistrer</button>
+${p.id===ME?'':`<button class="btn o" onclick="manage('${p.admin?'demote':'promote'}','${p.id}')">${p.admin?'Retirer les droits admin':'Nommer administrateur'}</button>`}</section>`).join('')
+V.team=()=>{
+ const groups=directory.teams,sel=groups.find(g=>g.id===chosenTeam)||groups[0]
+ const create=directory.admin?`<details class="panel" ${groups.length?'':'open'}><summary>Créer une équipe</summary><label>Nom de l’équipe<input id="newTeam" maxlength="70" placeholder="Ex. Équipe Nord"></label><button class="btn" onclick="manage('create',null,null,byId('newTeam').value.trim())">Créer</button></details>`:''
+ const top=refreshPeople()+create
+ if(!sel)return top+'<p class="empty">Aucune équipe pour le moment.</p>'
+ const choices=directory.people.filter(p=>!sel.ids.includes(p.id))
+ return top+`<section class="panel"><label>Équipe<select onchange="chosenTeam=this.value;draw()">${groups.map(g=>`<option value="${g.id}" ${g.id===sel.id?'selected':''}>${esc(g.name)} (${g.ids.length})</option>`).join('')}</select></label>
+ ${directory.admin&&choices.length?`<label>Ajouter un utilisateur inscrit<select id="addSGF"><option value="">Choisir un membre</option>${choices.map(p=>`<option value="${p.id}">${esc(p.name+' · '+p.email)}</option>`).join('')}</select></label><button class="btn" onclick="manage('add',byId('addSGF').value,'${sel.id}')">Ajouter à l’équipe</button>`:''}
+ <p class="mut">L’annuaire est partagé. Les plannings et rapports restent sur cet appareil.</p>
+ ${directory.people.filter(p=>sel.ids.includes(p.id)).map(p=>`<div class="memberline"><strong>${esc(p.name)}</strong><br><span class="jobTag">${esc(p.job||'Fonction à attribuer')}</span>${directory.admin?` <button class="btn o" onclick="manage('remove','${p.id}','${sel.id}')">Retirer</button>`:''}</div>`).join('')}</section>`
+}
 V.tpl=()=>`<p class="sec">Papier à en-tête de chaque rapport</p>`+pageHTML({client:'Client exemple',date:iso(),text:'',photos:[]})+`<label>Consignes données à l’IA</label><textarea rows="8" onchange="wr('settings/main',{ia:this.value}).then(()=>toast('Consignes enregistrées'),()=>{})">${esc(D.ia)}</textarea>`;
 V.stats=()=>row('Interventions',D.interv.length+' planifiée(s)','')+row('Rapports',D.reports.length+' rédigé(s)','')+row('Dossiers clients',D.dossiers.length,'')+D.users.map(u=>row(esc(nm(u.id)),D.reports.filter(r=>r.by===u.id).length+' rapport(s)','')).join('');
 const tp=(k,v)=>{cur().p[k]=v;cur().keep=1;draw()};
-V.team=p=>{if(!lead()){const t=D.teams.find(x=>x.date===iso()&&(x.members||[]).includes(ME));return t?`<p class="sec">Chef d’équipe</p>${row(esc(nm(t.chef)),'','')}<p class="sec">Membres (${t.members.length})</p>${t.members.map(id=>row(esc(nm(id))+(id===ME?' (moi)':''),'','')).join('')}`:'<p class="empty">Vous n’êtes dans aucune équipe aujourd’hui</p>'}const d=p.d||iso(),chefs=[...new Set([ME,...D.users.filter(u=>u.role==='chef').map(u=>u.id)])],c=p.c||ME,t=team(d,c)||{members:[]},m=t.members||[],cand=D.users.filter(u=>u.role==='manoeuvre'&&!m.includes(u.id));
- return `<label>Date</label><input type="date" value="${d}" onchange="tp('d',this.value)">`+(adm()?`<label>Chef d’équipe</label><select onchange="tp('c',this.value)">${chefs.map(id=>`<option value="${esc(id)}"${id===c?' selected':''}>${esc(nm(id))}</option>`).join('')}</select>`:'')
- +`<p class="sec">Membres (${m.length})</p>`+(m.length?m.map(id=>`<div class="row"><div>${esc(nm(id))}</div><button class="btn o" style="padding:6px 12px" onclick="tset('${d}','${esc(c)}',${esc(JSON.stringify(m.filter(x=>x!==id)))})">Retirer</button></div>`).join(''):'<p class="mut">Aucun membre pour cette journée.</p>')
- +(cand.length?`<label>Ajouter un membre</label><select id="tm">${cand.map(u=>`<option value="${esc(u.id)}">${esc(nm(u.id))}</option>`).join('')}</select><p><button class="btn" onclick="tset('${d}','${esc(c)}',${esc(JSON.stringify(m))}.concat($('#tm').value))">Ajouter à l’équipe</button></p>`:`<p class="mut">Aucun manœuvre disponible : l’administrateur doit d’abord les ajouter dans Utilisateurs.</p>`)};
-function tset(d,c,m){wr('teams/'+d+'_'+c,{date:d,chef:c,members:m}).then(()=>{cur().keep=1;draw()},()=>{})}
 V.newint=()=>F([D.dossiers.length?['client','Dossier / client','sel',D.dossiers.map(d=>d.name)]:['client','Client'],['date','Date','date'],['notes','Notes (matériel à préparer, infos diverses)','ta']],'','')
  +(adm()?`<label>Équipe de</label><select id="f_team">${[...new Set([ME,...D.users.filter(u=>u.role==='chef').map(u=>u.id)])].map(id=>`<option value="${esc(id)}">${esc(nm(id))}</option>`).join('')}</select>`:'')+`<p><button class="btn" onclick="addInt()">Planifier</button></p>`;
 A.newint=()=>{$('#f_date').value=iso()};
@@ -623,13 +666,6 @@ async function xgo(){const L=X.cur.filter(i=>on(i)&&mp(i.key));if(!L.length)retu
  try{await Promise.all(L.map(i=>{const w=mp(i.key),id='x'+hs(i.date+'|'+nz(i.t)+'|'+w),p=D.interv.find(x=>x.id===id);return wr('interv/'+id,{...p,client:i.t,date:i.date,team:ME,who:w.startsWith('n:')?'':w,wn:w.startsWith('n:')?w.slice(2):'',start:i.start||'',notes:'',src:'xlsx',col:icol(i.key),...(p&&p.done?{done:true}:{})})}));
   const m={...(D.cmap||{})};X.keys.forEach(k=>m[k]=mp(k));await wr('settings/colors',{m}).catch(()=>{});toast(L.length+' interventions importées');go('plan')}catch(e){toast('Import impossible : '+((e&&e.message)||'erreur'))}}
 
-const DEMO=[['francois','François','chef'],['alex','Alex','manoeuvre'],['thomas','Thomas','manoeuvre'],['anis','Anis','manoeuvre']];
-function mkDemo(){Promise.all(DEMO.map(([k,n,r])=>wr('users/demo-'+k,{role:r,name:n,demo:true}))).then(()=>toast('Utilisateurs de test créés'),()=>{})}
-async function rmDemo(){try{await Promise.all(D.users.filter(u=>u.demo).map(u=>DB.doc('users/'+u.id).delete()));
- await Promise.all(D.interv.filter(i=>(i.who||'').startsWith('demo-')).map(i=>DB.doc('interv/'+i.id).delete()));
- for(const r of D.reports.filter(r=>(r.by||'').startsWith('demo-'))){const q=await DB.collection('photos').where('rid','==',r.id).get();await Promise.all(q.docs.map(d=>DB.doc('photos/'+d.id).delete()));await DB.doc('reports/'+r.id).delete()}
- toast('Données de test supprimées')}catch(e){toast('Suppression impossible')}}
-function simAs(id){SIM=id;ME=id||REAL;S.st=[];S.tab='today';ld()}
 const icol=k=>{const c=rgb(k);return(c[0]>235&&c[1]>235&&c[2]>235)?'#8a94a6':'rgb('+c.join(',')+')'};
 const pk=i=>i.who||(i.wn?'n:'+i.wn:i.team||''),pn=i=>i.who?nm(i.who):i.wn||('équipe de '+nm(i.team));
 const pcol=w=>{const k=Object.keys(D.cmap||{}).find(k=>D.cmap[k]===w);return k?icol(k):''},ic=i=>i.col||pcol(pk(i))||'#1b2d5e';
@@ -770,7 +806,7 @@ function dvSave(){const id=(cur().p&&cur().p.id)||($('#dvi')&&$('#dvi').value),i
  i.mat=[...(i.mat||[]),...add.filter(a=>!(i.mat||[]).some(b=>a.n===b.n&&a.q===b.q&&a.u===b.u))];i.mv=false;DB.doc('interv/'+id).update({mat:i.mat,mv:false}).then(()=>toast('Liste enregistrée'),()=>toast('Écriture refusée'));DV=[];if(cur().v==='dvs'){push('iv',{id})}else{cur().keep=1;draw()}}
 V.dvs=()=>{DV=[];if(!adm())return'<p class="empty">Réservé à l’administrateur</p>';const lim=iso(new Date(Date.now()-14*864e5)),l=D.interv.filter(i=>vis(i)&&i.date>=lim).sort((a,b)=>a.date<b.date?-1:1);
  return l.length?`<label>Intervention concernée</label><select id="dvi">${l.map(i=>`<option value="${esc(i.id)}">${fd(i.date)} · ${esc(i.client)} · ${esc(pn(i))}</option>`).join('')}</select><label>Devis (PDF, Excel ou photo)</label><input id="dvf" type="file" accept="image/*,.pdf,application/pdf,.xlsx" onchange="quoteRead(this)"><p class="mut" id="dv">Vérifiez les fournitures et quantités avant de les associer au chantier.</p><div id="dvr"></div>`:'<p class="empty">Aucune intervention récente ou à venir : importez ou planifiez d’abord un planning</p>'};
-function fab(){const b=(l,c)=>`<div class="row" onclick="${c}"><b>${l}</b></div>`;$('#sh').innerHTML=`<div class="sheet" onclick="this.remove()"><div>${b('Nouveau rapport',"push('newrep',{})")}${lead()?b('Planifier une intervention',"push('newint',{})")+b('Équipe du jour',"push('team',{})")+b('Nouveau dossier client',"push('newdos')"):''}</div></div>`}
+function fab(){const b=(l,c)=>`<div class="row" onclick="${c}"><b>${l}</b></div>`;$('#sh').innerHTML=`<div class="sheet" onclick="this.remove()"><div>${b('Nouveau rapport',"push('newrep',{})")}${lead()?b('Planifier une intervention',"push('newint',{})")+b('Équipes',"push('team',{})")+b('Nouveau dossier client',"push('newdos')"):''}</div></div>`}
 function resumeNotes(){
  const notes=[fv('obs'),...R.photos.map(p=>p.note)].filter(Boolean).join('\n')
  if(!notes)return toast('Ajoutez une observation ou une légende')
@@ -781,7 +817,7 @@ const homeView=V.today,menuView=V.menu
 V.today=()=>`<div class="sgfProfile">${memberCard()}</div><section class="summary"><svg viewBox="0 0 200 140" fill="none" stroke="#92defe" stroke-width="1.6"><path d="M0 140V85L90 39 200 89M28 140V94L90 62 200 111M90 62V140M116 140V93L170 119V140M122 53V17H145V64M0 120L90 76"/></svg>
 <h2>${new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'}).replace(/^./,x=>x.toUpperCase())}</h2><div><span><strong>${D.interv.filter(i=>vis(i)&&i.date===iso()&&!i.done).length}</strong>À réaliser</span><span><strong>${D.reports.filter(r=>rvis(r)&&r.date===iso()).length}</strong>Rapports du jour</span></div></section>
 <p class="mut" style="font-size:13px">Rapports et planning enregistrés sur ce navigateur uniquement. Exportez vos sauvegardes depuis le menu.</p><div class="actions"><button class="btn" onclick="push('newrep',{})">Nouveau rapport</button>${lead()?`<button class="btn o" onclick="push('newint',{})">Planifier une intervention</button>`:''}</div>`+homeView()
-V.menu=()=>`<div class="sgfProfile">${memberCard()}</div>`+menuView()+`<p class="sec">Données de ce navigateur</p><p>Les données restent sur cet appareil. Conservez une copie de vos dossiers et photos.</p><button class="btn" onclick="backup()">Exporter une sauvegarde</button>`
+V.menu=()=>`<div class="sgfProfile">${memberCard()}</div><button class="btn o" onclick="signOutSGF()">Se déconnecter</button>`+menuView()+`<p class="sec">Données de ce navigateur</p><p>Les données restent sur cet appareil. Conservez une copie de vos dossiers et photos.</p><button class="btn" onclick="backup()">Exporter une sauvegarde</button>`
 function backup(){
  const a=document.createElement('a')
  a.href=URL.createObjectURL(new Blob([localStorage.getItem(storageName)||'{}'],{type:'application/json'}))
@@ -845,5 +881,5 @@ V.rep=()=>`<section class="panel"><div class="eyebrow">RAPPORTS D’INTERVENTION
 
 $('#tb').innerHTML=TABS.map(([k,l])=>`<button data-t="${k}" onclick="go('${k}')">${ico(k)}${l}</button>`).join('');
 $('#m').innerHTML='<p class="empty">Chargement…</p>';
-restoreIdentity();
+
 </script></body></html>
