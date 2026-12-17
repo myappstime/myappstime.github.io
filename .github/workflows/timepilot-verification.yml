@@ -20,21 +20,28 @@ jobs:
         run: |
           set -euo pipefail
           base=https://myappstime.github.io/timepilot/
-          ready=false
+          test -f timepilot/version.json
+          test -f timepilot/index.html
+          find timepilot -type f -print0 > "$RUNNER_TEMP/list"
+          check() {
+            curl -fsS --max-time 15 "$1" -o "$RUNNER_TEMP/received" || return 1
+            cmp "$2" "$RUNNER_TEMP/received" || return 1
+            echo "OK ${2#timepilot/}"
+          }
+          verify() {
+            local file
+            while IFS= read -r -d '' file; do
+              check "$base${file#timepilot/}?verify=$GITHUB_SHA-$i" "$file" || return 1
+            done < "$RUNNER_TEMP/list"
+            check "$base" timepilot/index.html || return 1
+          }
           for i in {1..36}; do
-            if curl -fsS --max-time 10 "$base/version.json?verify=$GITHUB_SHA" -o /tmp/timepilot-version.json && cmp -s timepilot/version.json /tmp/timepilot-version.json; then
-              ready=true
-              break
+            echo "Tentative $i/36"
+            if verify; then
+              echo "Adresse TimePilot vérifiée."
+              exit 0
             fi
-            sleep 5
+            if (( i < 36 )); then sleep 5; fi
           done
-          test "$ready" = true
-          while IFS= read -r -d '' file; do
-            relative="${file#timepilot/}"
-            curl -fsS --max-time 15 "$base$relative?verify=$GITHUB_SHA" -o /tmp/timepilot-asset
-            cmp "$file" /tmp/timepilot-asset
-            echo "OK $relative"
-          done < <(find timepilot -type f -print0)
-          curl -fsS --max-time 15 "$base" -o /tmp/timepilot-index
-          cmp timepilot/index.html /tmp/timepilot-index
-          echo "Adresse TimePilot vérifiée."
+          echo "::error::Les fichiers publics ne correspondent pas au commit $GITHUB_SHA."
+          exit 1
