@@ -221,13 +221,13 @@ V.newdos=()=>F([['name','Nom du client / site'],['addr','Adresse'],['tel','Tél�
 function addDos(){if(!fv('name'))return toast('Indiquez un nom');wr('dossiers/'+uid(),{name:fv('name'),addr:fv('addr'),tel:fv('tel'),mail:fv('mail')}).then(()=>go('dos'),()=>{})}
 async function getPh(rid){if(PH[rid])return PH[rid];try{const s=await DB.collection('photos').where('rid','==',rid).get();PH[rid]=s.docs.map(x=>x.data()).sort((a,b)=>a.o-b.o)}catch(e){PH[rid]=[]}return PH[rid]}
 V.newrep=p=>{R={photos:[],text:'',rid:p.rid};return F([['client','Client / site'],['tel','Téléphone du client','tel'],['contact','Contact sur place'],['notes','Notes (matériel à préparer, infos diverses)','ta'],['obs','Observations du technicien','ta']],'','')
- +`<label>Photos</label><div class="g" id="ph"></div><p><button class="btn o" id="addPhoto" onclick="$('#pf').click()">Ajouter des photos</button><input id="pf" type="file" accept="image/*" multiple hidden onchange="addPh(this)"></p><section id="vision" hidden><button class="btn" id="gb" onclick="gen()">✧ Générer le rapport avec l’IA</button><button class="btn o" id="sb" hidden onclick="analysisJob?.abort()">Arrêter</button>
+ +reportGuide()+`<label>Photos</label><div class="g" id="ph"></div><p><button class="btn o" id="addPhoto" onclick="$('#pf').click()">Ajouter des photos</button><input id="pf" type="file" accept="image/*" multiple hidden onchange="addPh(this)"></p><section id="vision" hidden><button class="btn" id="gb" onclick="gen()">✧ Générer le rapport avec l’IA</button><button class="btn o" id="sb" hidden onclick="analysisJob?.abort()">Arrêter</button>
 <p id="gs" role="status" class="mut">Analyse sur cet appareil. Premier téléchargement d’environ 160 Mo, Wi-Fi conseillé. Les photos restent sur l’appareil.</p>
 <button class="btn o" id="undoAI" hidden onclick="undoDraft()">Annuler le brouillon</button></section>
 <button id="notesBtn" class="btn o" onclick="resumeNotes()">Reprendre les observations</button>
 <div id="res"><label>Travaux réalisés (modifiable)</label><textarea id="tx" rows="8" oninput="R.text=this.value;prev()"></textarea><p><button class="btn" id="sv" onclick="saveRep()">Enregistrer le rapport</button></p><div id="out"></div></div>`};
 A.newrep=async p=>{const i=D.interv.find(x=>x.id===p.iid)||{},d=D.dossiers.find(x=>x.name===i.client)||{};R.iid=i.id;if(i.client)$('#f_client').value=i.client;if(i.contact)$('#f_contact').value=i.contact;if(i.tel||d.tel)$('#f_tel').value=i.tel||d.tel;if(i.notes)$('#f_notes').value=i.notes;
- const o=D.reports.find(x=>x.id===p.rid);if(o){R.iid=o.iid;R.text=o.text||'';$('#f_client').value=o.client||'';$('#f_tel').value=o.tel||'';$('#f_contact').value=o.contact||'';$('#f_notes').value=o.notes||'';$('#f_obs').value=o.obs||'';$('#res').style.display='block';$('#tx').value=R.text;const ph=await getPh(o.id);R.photos=ph.map(x=>({d:x.d,note:x.note,blob:null}));prev()}drawPh()};
+ const o=D.reports.find(x=>x.id===p.rid);if(o){R.iid=o.iid;R.text=o.text||'';$('#f_client').value=o.client||'';$('#f_tel').value=o.tel||'';$('#f_contact').value=o.contact||'';$('#f_notes').value=o.notes||'';$('#f_obs').value=o.obs||'';$('#f_brief').value=o.brief||'';$('#f_style').value=o.style||'standard';if($('#useTpl'))$('#useTpl').checked=!!o.useTpl;$('#res').style.display='block';$('#tx').value=R.text;const ph=await getPh(o.id);R.photos=ph.map(x=>({d:x.d,note:x.note,blob:null}));prev()}drawPh()};
 function drawPh(){if(!$('#ph'))return;$('#vision').hidden=!R.photos.length;$('#ph').innerHTML=R.photos.map((p,i)=>`<div><img src="${p.d}" alt=""><input placeholder="Légende" value="${esc(p.note)}" oninput="R.photos[${i}].note=this.value"><button class="x" onclick="R.photos.splice(${i},1);drawPh()" aria-label="Supprimer">×</button></div>`).join('')}
 async function addPh(el){const report=R;$('#vision').hidden=true;const max=Math.min(10,lim&&lim.images?lim.images.maxCount:10);for(const f of el.files){if(R.photos.length>=max){toast('Maximum : '+max+' photos');break}
  try{const bm=await createImageBitmap(f),s=Math.min(1,900/Math.max(bm.width,bm.height)),c=document.createElement('canvas');c.width=Math.round(bm.width*s);c.height=Math.round(bm.height*s);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);
@@ -317,23 +317,90 @@ function localVision(photos,status,signal){
  if(loaded)next()
  })
 }
+function reportGuide(){
+ return `<section class="panel" id="guide"><label for="f_style">Présentation du rapport</label>
+<select id="f_style"><option value="standard">Détaillé par photo</option><option value="court">Résumé en un paragraphe</option><option value="liste">Liste à puces</option><option value="terrain">Observations et légendes uniquement</option></select>
+<label for="f_brief">Instructions pour l’IA (facultatif)</label>
+<textarea id="f_brief" rows="3" maxlength="800" placeholder="Ex. Rédige pour le client en termes simples. Commence par les infiltrations et termine par les travaux confirmés."></textarea>
+${D.ia&&D.ia!==IA0?`<label><input id="useTpl" style="width:auto" type="checkbox"> Utiliser aussi les consignes du modèle</label>`:''}
+<small class="mut">Indiquez les faits dans les observations et le style souhaité ici. Les consignes libres nécessitent un modèle supplémentaire d’environ 520 Mo au premier usage. Wi-Fi conseillé. Les formats du menu fonctionnent sans ce téléchargement.</small></section>`
+}
+function quickDraft(lines,obs,style,photos){
+ const clean=lines.map(l=>l.replace(/^- \*\*Photo \d+\*\* — /,''))
+ if(style==='court')return [obs,...new Set(clean)].filter(Boolean).join(' ')
+ if(style==='liste')return [obs?'- '+obs:'',...lines].filter(Boolean).join('\n')
+ if(style==='terrain')return [obs,...photos.map((p,i)=>p.note?'- Photo '+(i+1)+' — '+p.note:'')].filter(Boolean).join('\n')
+ return composeDraft(lines,obs)
+}
+async function writerWorker(){
+ self.onmessage=async({data})=>{
+ try{
+ const {pipeline,env}=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2/dist/transformers.min.js')
+ env.allowLocalModels=false
+ env.backends.onnx.wasm.numThreads=1
+ const write=await pipeline('text-generation','onnx-community/Qwen2.5-0.5B-Instruct',{device:'wasm',dtype:'q8',progress_callback:e=>{
+ if(e.status==='progress'&&e.file.endsWith('.onnx'))postMessage({status:'Chargement du modèle de rédaction · '+Math.round(e.progress)+' %'})
+ }})
+ postMessage({status:'Rédaction en cours sur cet appareil…'})
+ const result=await write(data,{max_new_tokens:420,do_sample:false,return_full_text:false,repetition_penalty:1.12})
+ const answer=result[0].generated_text
+ const text=(Array.isArray(answer)?answer.at(-1)?.content:answer)?.trim()
+ if(!text)throw Error('empty')
+ postMessage({text})
+ }catch(e){postMessage({error:true})}
+ }
+}
+function writeReport(draft,brief,style,status,signal){
+ const messages=[{role:'system',content:'Tu rédiges en français un rapport de chantier. Donne seulement le corps du rapport. Ne recopie pas les consignes. N’invente ni travaux, ni mesures, ni résultats. Les indices visuels sont incertains. Ne présente comme réalisés que les travaux explicitement confirmés par le technicien. Ne conclus jamais à une absence de fuite sur photo.'},
+ {role:'user',content:'Éléments du dossier à reformuler :\n'+draft+'\n\nPrésentation : '+style+'\nConsignes de rédaction prioritaires :\n'+brief}]
+ return new Promise((resolve,reject)=>{
+ const url=URL.createObjectURL(new Blob(['('+writerWorker.toString()+')()'],{type:'text/javascript'}))
+ let worker
+ try{worker=new Worker(url,{type:'module'})}finally{URL.revokeObjectURL(url)}
+ const finish=text=>{clearTimeout(timer);worker.terminate();signal.onabort=null;text?resolve(text):reject(Error('writer'))}
+ const timer=setTimeout(()=>finish(),600000)
+ signal.onabort=()=>finish()
+ worker.onerror=()=>finish()
+ worker.onmessage=({data})=>data.status?status(data.status):finish(data.text)
+ worker.postMessage(messages)
+ })
+}
+
 async function gen(){
  if(analysisJob||!R.photos.length)return
  const draft=R,job=new AbortController(),signal=job.signal
  const status=t=>{if(R===draft&&$('#gs'))$('#gs').textContent=t}
- const obs=fv('obs'),prior=R.text
- analysisJob=job
- const controls=[...document.querySelectorAll('#ph input,#ph button,#pf,#gb,#sv,#tx,#f_obs,#notesBtn,#addPhoto')]
+ const obs=fv('obs'),prior=R.text,style=fv('style'),brief=[$('#useTpl')?.checked?D.ia:'',fv('brief')].filter(Boolean).join('\n')
+ if(brief&&!sessionStorage.getItem('sgf_writer_ok')){
+ if(!confirm('Appliquer les instructions libres avec un modèle local supplémentaire (environ 520 Mo au premier téléchargement) ? Sur certains téléphones, la mémoire peut être insuffisante.'))return
+ sessionStorage.setItem('sgf_writer_ok','1')
+ }
+ draft.basicOnly=false;analysisJob=job
+ const controls=[...document.querySelectorAll('#ph input,#ph button,#pf,#gb,#sv,#tx,#f_obs,#f_style,#f_brief,#useTpl,#notesBtn,#addPhoto')]
  controls.forEach(x=>x.disabled=true)
  $('#sb').hidden=false
  try{
  const photos=draft.photos.map(p=>({note:p.note||'',blob:p.blob||dataBlob(p.d)}))
- const lines=await localVision(photos,status,signal)
+ const lines=style==='terrain'?[]:await localVision(photos,status,signal)
+ if(signal.aborted||R!==draft||!$('#tx'))return
+ let result=quickDraft(lines,obs,style,photos)
+ if(!result){status('Ajoutez une observation ou une légende pour ce format.');return}
+ if(brief){
+ engine?.terminate();engine=null
+ status('Préparation du modèle de rédaction…')
+ try{result=await writeReport(result,brief,$('#f_style').selectedOptions[0].textContent,status,signal)}
+ catch(e){
+ if(signal.aborted)throw e
+ status('Rédaction indisponible sur cet appareil. Vos consignes et votre texte sont conservés.')
+ if(!confirm('Les consignes libres n’ont pas pu être appliquées. Ajouter uniquement le brouillon au format choisi ?'))return
+ draft.basicOnly=true
+ }
+ }
  if(signal.aborted||R!==draft||!$('#tx'))return
  draft.beforeAI=prior
- R.text=[prior,composeDraft(lines,obs)].filter(Boolean).join('\n\n')
+ R.text=[prior,result].filter(Boolean).join('\n\n')
  $('#tx').value=R.text;prev();$('#undoAI').hidden=false
- status('Brouillon ajouté. Vérifiez les constats et précisez les travaux avant d’enregistrer.')
+ status(draft.basicOnly?'Format rapide ajouté sans les consignes libres. Vérifiez le texte.':'Brouillon ajouté. Vérifiez les constats et précisez les travaux avant d’enregistrer.')
  $('#tx').scrollIntoView({block:'center',behavior:'smooth'})
  }catch(e){status(signal.aborted?'Analyse arrêtée. Texte conservé.':'Analyse indisponible. Vérifiez la connexion et la mémoire de l’appareil, puis réessayez dans un navigateur récent. Votre texte est conservé.')}
  finally{controls.forEach(x=>x.disabled=false);if(R===draft&&$('#sb'))$('#sb').hidden=true;analysisJob=null}
@@ -347,7 +414,7 @@ function undoDraft(){
  $('#tx').value=R.text=R.beforeAI;prev();$('#undoAI').hidden=true
 }
 async function saveRep(){if(!fv("client"))return toast("Indiquez le client");if(!R.text.trim())return toast('Rédigez d’abord le rapport');
- const b=$('#sv');b.disabled=true;const rid=R.rid||uid(),old=R.rid?D.reports.find(x=>x.id===rid):null,n={...rf(),obs:fv('obs'),iid:R.iid||'',text:R.text,by:old?old.by:ME,date:old?old.date:iso(),n:R.photos.length};
+ const b=$('#sv');b.disabled=true;const rid=R.rid||uid(),old=R.rid?D.reports.find(x=>x.id===rid):null,n={...rf(),obs:fv('obs'),brief:fv('brief'),style:fv('style'),useTpl:!!$('#useTpl')?.checked,iid:R.iid||'',text:R.text,by:old?old.by:ME,date:old?old.date:iso(),n:R.photos.length};
  try{if(R.rid){const q=await DB.collection('photos').where('rid','==',rid).get();await Promise.all(q.docs.map(d=>DB.doc('photos/'+d.id).delete()))}
   await Promise.all(R.photos.map((p,i)=>DB.doc('photos/'+rid+'_'+i).set({rid,o:i,d:p.d,note:p.note||''})));
   await DB.doc('reports/'+rid).set(n);PH[rid]=R.photos.map((p,i)=>({d:p.d,note:p.note,o:i}));
