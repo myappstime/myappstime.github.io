@@ -94,6 +94,7 @@ input,textarea,select{background:var(--card);border-radius:12px}input:focus,text
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--g:#9de3db;--card:#172e3b;--bg:#0e202d;--tx:white;--mut:#bfd1db;--soft:#224553;--bd:#345566}.eyebrow,.sec,.tabs button.on{color:#75d8c8}}
 }
 .sgf{margin-left:auto;font-weight:800;font-size:19px;letter-spacing:-.7px;white-space:nowrap}.sgf b{color:#55ebce}.top h1{padding:0 105px;overflow-wrap:anywhere;line-height:1.12}@media(max-width:520px){.top h1{padding:0 5px;text-align:center;font-size:15px}.sgf{font-size:16px}.top{height:auto;min-height:62px;padding:8px 12px}.bk{font-size:14px}}
+.rollbox{font-size:.84rem;margin-top:8px;line-height:1.55;overflow-wrap:anywhere}.rollnum{display:inline-block;padding:3px 9px;border-radius:9px;color:#08574c;background:#d7f4e9;font-size:.9rem;margin:3px 0}.rollbox summary{color:var(--tx);font-weight:600;cursor:pointer;padding:7px 0}.rollbox label{font-size:.85rem;margin-top:8px}.rollbox select,.rollbox input{display:block;width:100%;font-size:16px;margin:4px 0}.rollbox form{background:var(--soft);padding:10px;border-radius:12px}.row:has(.rollbox)>div{min-width:0}
 </style>
 <style id="ps">
 .page{background:#fff;color:#111;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:794px;margin:0 auto;box-shadow:0 2px 14px rgba(0,0,0,.18);display:flex;flex-direction:column;min-height:min(141vw,1123px)}
@@ -433,8 +434,92 @@ const DJ=['lundi','mardi','mercredi','jeudi','vendredi','samedi','dimanche'],MS=
 let PL={w:0,f:''};
 const mon=o=>{const t=new Date();t.setHours(0,0,0,0);t.setDate(t.getDate()-((t.getDay()+6)%7)+7*o);return t};
 const card=i=>`<div class="ic" style="--c:${sc(i)}" onclick="push('iv',{id:'${i.id}'})"><div class="tm">${i.start||'Jour'}<small>${i.start?'début':'entier'}</small></div><div><b>${esc(i.client)}</b><div style="margin-top:4px"><span class="chip" style="padding:2px 9px"><i style="background:${ic(i)}"></i>${esc(pn(i))}</span> ${i.done?'<span class="bd">Terminé</span>':'<span class="bd o">À faire</span>'}${mb(i)}</div>${i.notes?`<div class="mut" style="margin-top:4px">${esc(i.notes)}</div>`:''}${mats(i)}</div></div>`;
+const formats={
+ base:['Sous-couche',[10,8,7,5],[20,30]],
+ top:['Finition autoprotégée',[8,7,6,5],[30,40]],
+ mono:['Monocouche',[8,10]],
+ strip:['Bande ou équerre de renfort',[10,7.5,6]],
+ felt:['Bitume armé',[10,20]],
+ vapor:['Pare-vapeur bitumineux',[10,20]],
+ other:['Membrane',[10,8,7,6,5,20]]
+}
+const rollNum=v=>Number(String(v??'').replace(/\s/g,'').replace(',','.'))
+const rollFmt=v=>v.toLocaleString('fr-FR',{maximumFractionDigits:4})
+function rollSpec(x){
+ const n=nz(x.n).replace(/[-‐‑–]/g,' '),u=nz(x.u).replace(/[.\s^]/g,'')
+ const q=rollNum(x.q),linear=/^(ml|m|metres?lineaires?)$/.test(u)
+ if(!(q>0&&Number.isFinite(q))||(!linear&&!/^(m2|m²|metres?carres?)$/.test(u)))return null
+ const strip=/bande|equerre|renfort|releve|solin/.test(n)
+ const kind=/depose|demolition|arrachage|evacuation|primaire|peinture|nettoyage/.test(n)?'none':
+ /pare\s*vapeur/.test(n)?'vapor':strip?'strip':/\bpir\b|isolant|panneau/.test(n)?'panel':
+ /bi\s*couche|(?:2|deux)\s*couches/.test(n)?'double':
+ /non\s*auto\s*protege|sous\s*couche|feuille inferieure|premiere couche/.test(n)?'base':
+ /mono\s*couche/.test(n)?'mono':/auto\s*protege|ardoise|finition|granules/.test(n)?'top':
+ /bitume arme|voile de verre|bitume oxyde/.test(n)?'felt':
+ /membrane|\bsbs\b|rouleau|feuille bitumineuse/.test(n)?'other':'none'
+ const dim=n.match(/(?:^|[^\d.,])(\d+(?:[.,]\d+)?)\s*m?\s*[x×]\s*(\d+(?:[.,]\d+)?)\s*m\b/)
+ const c=x.pack||{},type=c.type??kind
+ if(linear&&type!=='strip'&&type!=='none')return null
+ const extra=rollNum(c.extra||0)
+ const rows=type==='double'?['base','top']:formats[type]?[type]:[]
+ const parts=rows.map(k=>{
+ const [name,lengths,weight]=formats[k]
+ const w=k==='strip'?rollNum(c.width??(dim?dim[1]:.33)):1
+ const l=rollNum(c[k]??(dim&&type!=='double'&&rollNum(dim[1])===w?dim[2]:lengths[0]))
+ const demand=q*(type==='double'&&c.each!=='yes' ? 0.5 : 1)
+ const count=Math.ceil(Number((demand*(1+extra/100)/(linear?l:w*l)).toPrecision(14)))
+ return {name,k,w,l,lengths,weight,demand,count}
+ })
+ return {q,linear,type,extra,parts,c}
+}
+function rollView(x,k,edit=false){
+ const r=rollSpec(x);if(!r)return ''
+ const {type,parts,c,q,extra,linear}=r
+ const options=(values,current)=>[...new Set([...values,current])].map(v=>`<option value="${v}" ${v===current?'selected':''}>${rollFmt(v)}</option>`).join('')
+ const field=(title,key,list,value)=>`<label>${title}<select name="${key}">${options(list,value)}</select></label>`
+ let details='',summary=''
+ if(type==='panel'){
+ const a=rollNum(c.area),num=a>0?Math.ceil(Number((q*(1+extra/100)/a).toPrecision(14))):0
+ summary=num?num+' panneau'+(num>1?'x':'')+' de '+rollFmt(a)+' m²':'Surface par panneau à préciser'
+ details=`<label>Surface d’un panneau (m²)<input name="area" inputmode="decimal" placeholder="Largeur × longueur" value="${esc(c.area||'')}"></label>`
+ }else if(parts.length){
+ const num=parts.reduce((t,p)=>t+p.count,0)
+ summary=num+' rouleau'+(num>1?'x':'')+(parts.length===1?' de '+rollFmt(parts[0].w)+' × '+rollFmt(parts[0].l)+' m':' au total')
+ if(type==='double')details=`<label>Quantité du devis<select name="each"><option value="no">Total des deux couches</option><option value="yes" ${c.each==='yes'?'selected':''}>Surface par couche</option></select></label>`
+ if(type==='strip')details+=field('Largeur (m)','width',[.1,.2,.3,.33,.5],parts[0].w)
+ details+=parts.map(p=>field(p.name+' · longueur (m)',p.k,p.lengths,p.l)).join('')
+ if(type==='vapor')details+='<label>Autre longueur (m), si nécessaire<input name="custom" inputmode="decimal" placeholder="Ex. 25"></label>'
+ }
+ if(!edit)return summary?`<br><b class="rollnum">${summary}</b>${parts.length===2?'<br>'+parts.map(p=>p.name+' · '+p.count).join('<br>'):''}`:''
+ const types=linear?['strip']:['double',...Object.keys(formats),'panel']
+ const label=t=>formats[t]?.[0]||({double:'Deux couches',panel:'Panneaux',none:'Sans conversion'})[t]
+ return `<div class="rollbox">${summary?`<b class="rollnum">${summary}</b>`:''}
+ ${parts.map(p=>`<div>${p.name} · ${rollFmt(p.demand)} ${linear?'ml':'m²'}${parts.length>1?' → '+p.count+' × '+rollFmt(p.l)+' m²':''}${p.weight?' · env. '+p.weight[0]*p.count+' à '+p.weight[1]*p.count+' kg':''}</div>`).join('')}
+ ${parts.length||type==='panel'?`<small>${extra?'Marge de '+rollFmt(extra)+' %':'Hors recouvrements et chutes'} · format à confirmer</small>`:''}
+ <details><summary>${summary?'Modifier le format':'Choisir un conditionnement'}</summary>
+ <form onsubmit="savePack(event,${k})"><label>Conditionnement<select name="type" onchange="switchPack(this,${k})">${['none',...types].map(t=>`<option value="${t}" ${t===type?'selected':''}>${label(t)}</option>`).join('')}</select></label>
+ ${details}${type!=='none'?`<label>Marge (%)<input inputmode="decimal" name="extra" value="${rollFmt(extra)}"></label>`:''}
+ <button class="btn">Appliquer</button></form></details></div>`
+}
+function switchPack(el,k){
+ const x=D.interv.find(i=>i.id===cur().p.id).mat[k],box=el.closest('.rollbox')
+ box.outerHTML=rollView({...x,pack:{...x.pack,type:el.value}},k,true).replace('<details>','<details open>')
+}
+async function savePack(event,k){
+ event.preventDefault()
+ const i=D.interv.find(i=>i.id===cur().p.id),pack=Object.fromEntries(new FormData(event.target))
+ if(pack.custom)pack.vapor=pack.custom
+ delete pack.custom
+ for(const [key,v] of Object.entries(pack)){
+ if(['type','each'].includes(key))continue
+ if(!/^\d+([.,]\d+)?$/.test(v)||!Number.isFinite(rollNum(v))||(key==='extra'?rollNum(v)>100:rollNum(v)<=0))return toast('Vérifiez les dimensions et la marge (0 à 100 %).')
+ }
+ const mat=i.mat.map((x,j)=>j===k?{...x,pack,c:false}:x)
+ try{await DB.doc('interv/'+i.id).update({mat,mv:false});i.mat=mat;i.mv=false;cur().keep=1;draw();toast('Quantité recalculée · chargement à vérifier')}catch(e){toast('Enregistrement impossible')}
+}
+
 const OPEN=new Set(),mats=i=>{const m=i.mat||[];if(!m.length)return'';const n=m.filter(x=>x.c).length;
- return `<details class="mt"${OPEN.has(i.id)?' open':''} onclick="event.stopPropagation()" ontoggle="this.open?OPEN.add('${i.id}'):OPEN.delete('${i.id}')"><summary>Matériel à préparer · ${n}/${m.length} chargé(s)</summary>${m.map((x,k)=>`<label class="mi"><input type="checkbox"${x.c?' checked':''} onchange="mchk('${i.id}',${k},this.checked)"><span>${esc(x.n)}${(x.q||x.u)?' · '+esc([x.q,x.u].filter(Boolean).join(' ')):''}</span></label>`).join('')}${n===m.length&&!i.mv?`<button class="btn" style="margin:6px 0 2px;padding:7px 14px" onclick="mval('${i.id}')">Valider le matériel</button>`:''}${i.mv?`<div class="mut" style="margin-top:4px">Validé${i.mvb?' par '+esc(nm(i.mvb)):''}${i.mva?' le '+fd(i.mva):''}</div>`:''}</details>`};
+ return `<details class="mt"${OPEN.has(i.id)?' open':''} onclick="event.stopPropagation()" ontoggle="this.open?OPEN.add('${i.id}'):OPEN.delete('${i.id}')"><summary>Matériel à préparer · ${n}/${m.length} chargé(s)</summary>${m.map((x,k)=>`<label class="mi"><input type="checkbox"${x.c?' checked':''} onchange="mchk('${i.id}',${k},this.checked)"><span>${esc(x.n)}${(x.q||x.u)?' · '+esc([x.q,x.u].filter(Boolean).join(' ')):''}${rollView(x,k)}</span></label>`).join('')}${n===m.length&&!i.mv?`<button class="btn" style="margin:6px 0 2px;padding:7px 14px" onclick="mval('${i.id}')">Valider le matériel</button>`:''}${i.mv?`<div class="mut" style="margin-top:4px">Validé${i.mvb?' par '+esc(nm(i.mvb)):''}${i.mva?' le '+fd(i.mva):''}</div>`:''}</details>`};
 const sc=i=>(i.mat&&i.mat.length)?(i.mv?'#2e9e5b':'#d64545'):ic(i);
 const mb=i=>(i.mat&&i.mat.length)?(i.mv?' <span class="bd">Matériel validé</span>':' <span class="bd" style="background:color-mix(in srgb,#d64545 16%,transparent);color:#d64545">Matériel à valider</span>'):'';
 const valBlock=i=>{const m=i.mat||[];if(!m.length)return'';const all=m.every(x=>x.c);
@@ -461,7 +546,7 @@ async function pdfImgs(f){if(typeof pdfjsLib==='undefined')throw new Error('lect
 V.iv=p=>{const i=D.interv.find(x=>x.id===p.id);if(!i||!vis(i))return'<p class="empty">Intervention introuvable</p>';DV=[];const m=i.mat||[],ok=m.filter(x=>x.c).length;
  return `<div class="ic" style="--c:${ic(i)};cursor:default"><div class="tm">${i.start||'Jour'}<small>${fd(i.date)}</small></div><div><b>${esc(i.client)}</b><div style="margin-top:4px"><span class="chip" style="padding:2px 9px"><i style="background:${ic(i)}"></i>${esc(pn(i))}</span> ${i.done?'<span class="bd">Terminé</span>':'<span class="bd o">À faire</span>'}${mb(i)}</div>${i.notes?`<div class="mut" style="margin-top:4px">${esc(i.notes)}</div>`:''}</div></div>`
  +`<p class="sec">Matériel à préparer${m.length?' · '+ok+' / '+m.length+' chargé(s)':''}</p>`
- +(m.length?m.map((x,k)=>`<div class="row" style="cursor:default"><input type="checkbox" style="width:auto;margin-right:12px"${x.c?' checked':''} onchange="mchk('${i.id}',${k},this.checked)"><div style="flex:1">${esc(x.n)}<br><small>${esc([x.q,x.u].filter(Boolean).join(' '))}${x.v?' · <span class="bd o">à vérifier</span>':''}</small></div></div>`).join(''):'<p class="mut">Aucun matériel défini.</p>')
+ +(m.length?m.map((x,k)=>`<div class="row" style="cursor:default"><input type="checkbox" style="width:auto;margin-right:12px"${x.c?' checked':''} onchange="mchk('${i.id}',${k},this.checked)"><div style="flex:1">${esc(x.n)}<br><small>${esc([x.q,x.u].filter(Boolean).join(' '))}${x.v?' · <span class="bd o">à vérifier</span>':''}</small>${rollView(x,k,true)}</div></div>`).join(''):'<p class="mut">Aucun matériel défini.</p>')
  +valBlock(i)+(adm()?`<p class="sec">Devis</p><input id="dvf" type="file" accept="image/*,.pdf,application/pdf,.xlsx" onchange="quoteRead(this)"><p class="mut" id="dv">Excel • Désignation, Quantité, Unité. PDF et photo avec IA.</p><div id="dvr"></div>`+(m.length?`<p><button class="btn o" onclick="cf(this,()=>mclr('${i.id}'))">Vider la liste</button></p>`:''):'')
  +`<p><button class="btn" onclick="push('newrep',{iid:'${i.id}'})">Rédiger le rapport</button></p>`};
 function mchk(id,k,c){const i=D.interv.find(x=>x.id===id);i.mat=i.mat.map((x,n)=>n===k?{...x,c}:x);const off=i.mv&&!i.mat.every(x=>x.c);if(off)i.mv=false;DB.doc('interv/'+id).update({mat:i.mat,...(off?{mv:false}:{})}).catch(()=>toast('Écriture refusée'));cur().keep=1;draw()}
