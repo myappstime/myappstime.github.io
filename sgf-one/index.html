@@ -352,6 +352,10 @@ let chosenTeam='',networkBusy=false
 async function manage(op,target=null,gid=null,val=null){
  if(networkBusy||(!directory.admin&&op!=='list'))return
  if(op==='create'&&!val?.trim())return toast('Indiquez le nom de l’équipe')
+ if(op==='delete_team'){
+ const team=directory.teams.find(t=>t.id===gid)
+ if(!team||!confirm('Supprimer définitivement l’équipe « '+team.name+' » ?\nMembres concernés : '+team.ids.length+'.\nLes comptes, les plannings et les rapports seront conservés.'))return
+ }
  if(op==='add'&&!target)return toast('Sélectionnez un membre')
  if(['promote','demote','remove'].includes(op)){
  const p=directory.people.find(x=>x.id===target)
@@ -362,9 +366,10 @@ async function manage(op,target=null,gid=null,val=null){
  try{
  const before=directory.teams.map(t=>t.id)
  await directoryRequest(op,target,gid,val)
+ if(op==='delete_team'&&chosenTeam===gid)chosenTeam=''
  if(op==='create')chosenTeam=directory.teams.find(t=>!before.includes(t.id))?.id||''
  if(['team','users','menu'].includes(cur().v)){cur().keep=true;draw()}
- toast(op==='list'?'Liste actualisée':'Modification enregistrée')
+ toast(op==='delete_team'?'Équipe supprimée':op==='list'?'Liste actualisée':'Modification enregistrée')
  }catch(e){toast('Modification refusée ou connexion indisponible. Actualisez la liste.')}
  finally{networkBusy=false}
 }
@@ -386,6 +391,7 @@ V.team=()=>{
  const choices=directory.people.filter(p=>!sel.ids.includes(p.id))
  return top+`<section class="panel"><label>Équipe<select onchange="chosenTeam=this.value;draw()">${groups.map(g=>`<option value="${g.id}" ${g.id===sel.id?'selected':''}>${esc(g.name)} (${g.ids.length})</option>`).join('')}</select></label>
  ${directory.admin&&choices.length?`<label>Ajouter un utilisateur inscrit<select id="addSGF"><option value="">Choisir un membre</option>${choices.map(p=>`<option value="${p.id}">${esc(p.name+' · '+p.email)}</option>`).join('')}</select></label><button class="btn" onclick="manage('add',byId('addSGF').value,'${sel.id}')">Ajouter à l’équipe</button>`:''}
+ ${directory.admin?`<p><button type="button" class="btn o" style="color:#b42318;border-color:currentColor" onclick="manage('delete_team',null,'${sel.id}')">Supprimer l’équipe</button></p>`:''}
  <p class="mut">L’annuaire est partagé. Les plannings et rapports restent sur cet appareil.</p>
  ${directory.people.filter(p=>sel.ids.includes(p.id)).map(p=>`<div class="memberline"><strong>${esc(p.name)}</strong><br><span class="jobTag">${esc(p.job||'Fonction à attribuer')}</span>${directory.admin?` <button class="btn o" onclick="manage('remove','${p.id}','${sel.id}')">Retirer</button>`:''}</div>`).join('')}</section>`
 }
