@@ -90,7 +90,7 @@ main{max-width:820px;padding-top:24px}
 .tabs{background:var(--card);box-shadow:0 -4px 22px #14304708}.tabs button{color:var(--mut);opacity:1}.tabs button.on{color:#087974;background:var(--soft);font-weight:bold}
 input,textarea,select{background:var(--card);border-radius:12px}input:focus,textarea:focus,select:focus{outline:2px solid #12968e}
 #res,.mt{background:var(--card);border-radius:14px;padding:14px}
-#gb{background:#174869}.ic{overflow-wrap:anywhere}
+#vision{border:1px solid var(--bd);padding:16px;border-radius:16px;background:var(--card);margin-bottom:10px}#vision p{margin:8px 0;font-size:.88rem}#gb{background:linear-gradient(110deg,#133a55,#08736e);width:100%;margin:0}#vision [hidden],#vision[hidden]{display:none!important}.ic{overflow-wrap:anywhere}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--g:#9de3db;--card:#172e3b;--bg:#0e202d;--tx:white;--mut:#bfd1db;--soft:#224553;--bd:#345566}.eyebrow,.sec,.tabs button.on{color:#75d8c8}}
 }
 .sgf{margin-left:auto;font-weight:800;font-size:19px;letter-spacing:-.7px;white-space:nowrap}.sgf b{color:#55ebce}.top h1{padding:0 105px;overflow-wrap:anywhere;line-height:1.12}@media(max-width:520px){.top h1{padding:0 5px;text-align:center;font-size:15px}.sgf{font-size:16px}.top{height:auto;min-height:62px;padding:8px 12px}.bk{font-size:14px}}
@@ -174,7 +174,7 @@ const T={today:'Aujourd’hui',rep:'Rapports',plan:'Planning',dos:'Dossiers',men
 let S={tab:'today',st:[]};const V={},A={};
 const cur=()=>S.st[S.st.length-1]||{v:S.tab};
 const go=t=>{S.tab=t;S.st=[];draw()},push=(v,p)=>{S.st.push({v,p});draw()},back=()=>{S.st.pop();draw()};
-function draw(){const c=cur(),root=!S.st.length;$('#t').textContent=T[c.v]||'';
+function draw(){if(typeof analysisJob!=='undefined'&&analysisJob)analysisJob.abort();const c=cur(),root=!S.st.length;$('#t').textContent=T[c.v]||'';
  $('#bk').innerHTML='‹ '+(root?'Espaces':'Retour');$('#bk').onclick=root?()=>push('spaces'):back;
  $('#m').innerHTML=(SIM?`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;background:#fff3cd;color:#5c4400;border-radius:10px;padding:8px 12px;margin-bottom:12px;font-size:.85rem">Simulation : ${esc(nm(SIM))} (${RL[ROLE]||ROLE})<button class="btn o" style="padding:4px 10px" onclick="simAs(null)">Quitter</button></div>`:'')+V[c.v](c.p||{});if(A[c.v])A[c.v](c.p||{});
  $('#fab').style.display=root&&c.v!=='menu'?'':'none';
@@ -189,7 +189,7 @@ function md(t){let o='',ul=0;const inl=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1
   if(ul){o+='</ul>';ul=0}
   if(h)o+='<h3>'+inl(h[1])+'</h3>';else if(l.trim())o+='<p>'+inl(l)+'</p>'}
  return o+(ul?'</ul>':'')}
-const pageHTML=r=>{const ph=r.photos||PH[r.id]||[];return `<div class="page"><div style="background:#103244;color:white;padding:22px;font-size:26px;font-weight:bold">SGF <span style="color:#55ebce">One</span></div><div class="pb"><h2 class="pt">Rapport d’intervention</h2><div class="pd">${esc(r.client||'')}${r.client?' – ':''}${fd(r.date)}</div><hr><p><span class="lb">Téléphone du client :</span><br>${esc(r.tel||'')}</p><p><span class="lb">Contact sur place :</span><br>${esc(r.contact||'')}</p><p><span class="lb">Notes :</span><br>${esc(r.notes||'')}</p><hr><div class="tr">Travaux réalisés</div>${md(r.text)}${ph.length?`<div class="an">${ph.map((p,i)=>`<figure><img src="${p.d}" alt=""><figcaption>Photo ${i+1}${p.note?' – '+esc(p.note):''}</figcaption></figure>`).join('')}</div>`:''}</div><div class="ft"><img src="${FTR}" alt=""><b>1/1</b></div></div>`};
+const pageHTML=r=>{const ph=r.photos||PH[r.id]||[];return `<div class="page"><div style="background:#103244;color:white;padding:22px;font-size:26px;font-weight:bold">SGF <span style="color:#55ebce">One</span></div><div class="pb"><h2 class="pt">Rapport d’intervention</h2><div class="pd">${esc(r.client||'')}${r.client?' – ':''}${fd(r.date)}</div><hr><p><span class="lb">Téléphone du client :</span><br>${esc(r.tel||'')}</p><p><span class="lb">Contact sur place :</span><br>${esc(r.contact||'')}</p><p><span class="lb">Notes :</span><br>${esc(r.notes||'')}</p><hr><div class="tr">Travaux réalisés</div>${md(r.text)}${ph.length?`<div class="an">${ph.map((p,i)=>`<figure><img src="${p.d}" alt=""><figcaption>Photo ${i+1}${p.note?' – '+esc(p.note):''}</figcaption></figure>`).join('')}</div>`:''}</div><div class="ft"><span>SGF One</span><b>1/1</b></div></div>`};
 const intRow=i=>card(i);
 const repRow=r=>`<div class="row" onclick="push('repv',{id:'${r.id}'})"><div>${esc(r.client||'Sans titre')}<br><small>${fd(r.date)} · ${esc(nm(r.by))}</small></div><button class="btn o" style="padding:6px 12px" onclick="event.stopPropagation();mailSheet('${r.id}')">Envoyer</button></div>`;
 V.today=()=>{const d=iso(),it=D.interv.filter(i=>i.date===d&&vis(i)),rp=D.reports.filter(r=>r.date===d&&rvis(r));
@@ -220,27 +220,131 @@ V.newdos=()=>F([['name','Nom du client / site'],['addr','Adresse'],['tel','Tél�
 function addDos(){if(!fv('name'))return toast('Indiquez un nom');wr('dossiers/'+uid(),{name:fv('name'),addr:fv('addr'),tel:fv('tel'),mail:fv('mail')}).then(()=>go('dos'),()=>{})}
 async function getPh(rid){if(PH[rid])return PH[rid];try{const s=await DB.collection('photos').where('rid','==',rid).get();PH[rid]=s.docs.map(x=>x.data()).sort((a,b)=>a.o-b.o)}catch(e){PH[rid]=[]}return PH[rid]}
 V.newrep=p=>{R={photos:[],text:'',rid:p.rid};return F([['client','Client / site'],['tel','Téléphone du client','tel'],['contact','Contact sur place'],['notes','Notes (matériel à préparer, infos diverses)','ta'],['obs','Observations du technicien','ta']],'','')
- +`<label>Photos</label><div class="g" id="ph"></div><p><button class="btn o" onclick="$('#pf').click()">Ajouter des photos</button><input id="pf" type="file" accept="image/*" multiple hidden onchange="addPh(this)"></p><p><button hidden class="btn" id="gb" onclick="gen()">✧ Analyser les photos et rédiger</button><button class="btn o" onclick="resumeNotes()">Reprendre les observations</button> <button class="btn o" id="sb" style="display:none" onclick="ctrl&&ctrl.abort()">Arrêter</button></p><p id="gs" class="mut">${sample?'Les photos, légendes et observations seront envoyées à OpenAI après confirmation.':'Analyse IA indisponible sur cette version web. Vous pouvez ajouter les photos et rédiger le rapport.'}</p>
- <div id="res"><label>Travaux réalisés (modifiable)</label><textarea id="tx" rows="8" oninput="R.text=this.value;prev()"></textarea><p><button class="btn" id="sv" onclick="saveRep()">Enregistrer le rapport</button></p><div id="out"></div></div>`};
+ +`<label>Photos</label><div class="g" id="ph"></div><p><button class="btn o" id="addPhoto" onclick="$('#pf').click()">Ajouter des photos</button><input id="pf" type="file" accept="image/*" multiple hidden onchange="addPh(this)"></p><section id="vision" hidden><button class="btn" id="gb" onclick="gen()">✧ Générer le rapport avec l’IA</button><button class="btn o" id="sb" hidden onclick="analysisJob?.abort()">Arrêter</button>
+<p id="gs" role="status" class="mut">Analyse sur cet appareil. Premier téléchargement d’environ 160 Mo, Wi-Fi conseillé. Les photos restent sur l’appareil.</p>
+<button class="btn o" id="undoAI" hidden onclick="undoDraft()">Annuler le brouillon</button></section>
+<button id="notesBtn" class="btn o" onclick="resumeNotes()">Reprendre les observations</button>
+<div id="res"><label>Travaux réalisés (modifiable)</label><textarea id="tx" rows="8" oninput="R.text=this.value;prev()"></textarea><p><button class="btn" id="sv" onclick="saveRep()">Enregistrer le rapport</button></p><div id="out"></div></div>`};
 A.newrep=async p=>{const i=D.interv.find(x=>x.id===p.iid)||{},d=D.dossiers.find(x=>x.name===i.client)||{};R.iid=i.id;if(i.client)$('#f_client').value=i.client;if(i.contact)$('#f_contact').value=i.contact;if(i.tel||d.tel)$('#f_tel').value=i.tel||d.tel;if(i.notes)$('#f_notes').value=i.notes;
  const o=D.reports.find(x=>x.id===p.rid);if(o){R.iid=o.iid;R.text=o.text||'';$('#f_client').value=o.client||'';$('#f_tel').value=o.tel||'';$('#f_contact').value=o.contact||'';$('#f_notes').value=o.notes||'';$('#f_obs').value=o.obs||'';$('#res').style.display='block';$('#tx').value=R.text;const ph=await getPh(o.id);R.photos=ph.map(x=>({d:x.d,note:x.note,blob:null}));prev()}drawPh()};
-function drawPh(){$('#ph').innerHTML=R.photos.map((p,i)=>`<div><img src="${p.d}" alt=""><input placeholder="Légende" value="${esc(p.note)}" oninput="R.photos[${i}].note=this.value"><button class="x" onclick="R.photos.splice(${i},1);drawPh()" aria-label="Supprimer">×</button></div>`).join('')}
-async function addPh(el){const max=Math.min(10,lim&&lim.images?lim.images.maxCount:10);for(const f of el.files){if(R.photos.length>=max){toast('Maximum : '+max+' photos');break}
+function drawPh(){if(!$('#ph'))return;$('#vision').hidden=!R.photos.length;$('#ph').innerHTML=R.photos.map((p,i)=>`<div><img src="${p.d}" alt=""><input placeholder="Légende" value="${esc(p.note)}" oninput="R.photos[${i}].note=this.value"><button class="x" onclick="R.photos.splice(${i},1);drawPh()" aria-label="Supprimer">×</button></div>`).join('')}
+async function addPh(el){const report=R;$('#vision').hidden=true;const max=Math.min(10,lim&&lim.images?lim.images.maxCount:10);for(const f of el.files){if(R.photos.length>=max){toast('Maximum : '+max+' photos');break}
  try{const bm=await createImageBitmap(f),s=Math.min(1,900/Math.max(bm.width,bm.height)),c=document.createElement('canvas');c.width=Math.round(bm.width*s);c.height=Math.round(bm.height*s);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);
-  const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.7)),d=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(blob)});R.photos.push({blob,d,note:''})}catch(e){toast('Image illisible')}}
- el.value='';drawPh()}
+  const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.7)),d=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(blob)});if(R!==report)return;R.photos.push({blob,d,note:''})}catch(e){toast('Image illisible')}}
+ el.value='';if(R===report){drawPh();prev()}}
 const d2b=d=>new Promise((ok,ko)=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=im.width;c.height=im.height;c.getContext('2d').drawImage(im,0,0);c.toBlob(ok,'image/jpeg',.8)};im.onerror=ko;im.src=d});
 const rf=()=>({client:fv('client'),tel:fv('tel'),contact:fv('contact'),notes:fv('notes')}),rep=()=>({...rf(),text:R.text,date:iso(),photos:R.photos.map(p=>({d:p.d,note:p.note}))});
 const prev=()=>{const e=$('#out');if(e)e.innerHTML=pageHTML(rep())};
-async function gen(){if(!sample)return toast('L’IA n’est pas disponible dans cette vue');if(!R.photos.length)return toast('Ajoutez au moins une photo');
- if(!confirm('Envoyer les photos, légendes et observations à OpenAI et remplacer le texte actuel par un brouillon ?'))return;
- const draft=R;
- const f=rf(),cap=R.photos.map((p,i)=>`Photo ${i+1}${p.note?' – '+p.note:''}`).join('\n');
- const prompt=`${D.ia}\n\n\nObservations du technicien : ${fv('obs')||'(aucune)'}\nPhotos (dans l’ordre) :\n${cap}\n\nFormat : Markdown simple (puces, **gras**), sans titre.`;
- ctrl=new AbortController();$('#gb').disabled=true;$('#sb').style.display='';$('#res').style.display='block';$('#gs').textContent='Analyse des photos en cours…';
- try{const bl=await Promise.all(R.photos.map(p=>p.blob||d2b(p.d)));const r=await sample(prompt,{images:bl,modelTier:'complex',cache:false,signal:ctrl.signal,});if(R!==draft||cur().v!=='newrep')return;R.text=r.text;$('#tx').value=r.text;prev();$('#gs').textContent='Rapport rédigé : relisez, modifiez puis enregistrez.'}
- catch(e){if(R!==draft||cur().v!=='newrep')return;$('#gs').textContent=ctrl.signal.aborted?'Génération arrêtée.':(e&&e.code==='not_granted'?'Autorisation refusée.':'Erreur : '+((e&&e.message)||'échec'))}
- $('#gb').disabled=false;$('#sb').style.display='none'}
+const photoLabels={
+'flat roof covered with waterproofing membrane':'une toiture-terrasse avec un revêtement d’étanchéité',
+'overlapping seams of roofing membrane':'des joints de recouvrement entre lés',
+'roof parapet and vertical flashing':'un relevé en bordure de toiture',
+'metal flashing around a chimney':'une pièce métallique en périphérie de cheminée',
+'roof drain with a grate':'une évacuation des eaux pluviales',
+'metal rain gutter and downpipe':'une gouttière ou une descente pluviale',
+'pipe penetration through a roof':'une traversée de toiture',
+'roof skylight':'un lanterneau ou une fenêtre de toit',
+'pitched roof with clay tiles':'une couverture en tuiles',
+'corrugated metal roof':'une couverture en plaques métalliques',
+'gravel covered flat roof':'une toiture avec protection en gravillons',
+'paved outdoor terrace':'une terrasse dallée',
+'rigid insulation boards':'des panneaux isolants',
+'rolls of roofing felt and construction supplies':'des rouleaux et fournitures de chantier',
+'standing puddles of water on a flat roof':'une zone d’eau stagnante en toiture',
+'cracks in a concrete surface':'une fissuration apparente du béton',
+'stains on an interior ceiling':'des traces au plafond',
+'peeling paint on an interior wall':'une peinture intérieure écaillée',
+'a worker using a gas torch on a roof':'une intervention au chalumeau en toiture',
+'construction scaffolding':'un échafaudage',
+'outdoor building facade':'une façade de bâtiment',
+'plumbing pipes and valves':'un réseau de tuyauterie',
+'electrical panel with circuit breakers':'un tableau électrique',
+'air conditioning outdoor unit':'une unité extérieure de climatisation',
+'paper document or screen':null,'a landscape or sky':null,'a portrait of a person':null,
+'a blurry close up of an unknown object':null,'an unrelated everyday object':null
+}
+function photoLine(scores,i,note){
+ const [first,second]=scores
+ const item=first&&first.score>=.38&&first.score-(second?.score||0)>=.12&&photoLabels[first.label]
+ const info=item?'La vue semble montrer '+item+'.':'Élément à préciser après vérification de la photo.'
+ return '- **Photo '+(i+1)+'** — '+info+(note?' Légende du technicien : '+note:'')
+}
+function composeDraft(lines,obs){
+ return [obs?'**Observations du technicien**\n'+obs:'','**Constats visuels à vérifier**\n'+lines.join('\n'),obs?'':'**Travaux réalisés**\nÀ compléter par le technicien.'].filter(Boolean).join('\n\n')
+}
+async function photoWorker(){
+ try{
+ const {pipeline,env,RawImage}=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2/dist/transformers.min.js')
+ env.allowLocalModels=false
+ env.backends.onnx.wasm.numThreads=1
+ const classify=await pipeline('zero-shot-image-classification','Xenova/clip-vit-base-patch32',{device:'wasm',dtype:'q8',progress_callback:e=>{
+ if(e.status==='progress'&&e.file.endsWith('.onnx'))postMessage({percent:Math.round(e.progress)})
+ }})
+ self.onmessage=async({data:{blob,choices}})=>{
+ try{const img=await RawImage.fromBlob(blob);const scores=await classify(img,choices);postMessage({scores})}
+ catch(e){postMessage({error:String(e)})}}
+ postMessage({ready:true})
+ }catch(e){postMessage({error:String(e)})}
+}
+let engine=null,analysisJob=null
+function localVision(photos,status,signal){
+ return new Promise((resolve,reject)=>{
+ let i=0,lines=[],timer
+ const fail=e=>{clearTimeout(timer);engine?.terminate();engine=null;reject(e)}
+ signal.onabort=()=>fail(Error('cancel'))
+ function next(){
+ clearTimeout(timer)
+ if(i===photos.length){signal.onabort=null;engine.onmessage=null;engine.onerror=null;return resolve(lines)}
+ status('Analyse de la photo '+(i+1)+' sur '+photos.length+'…')
+ timer=setTimeout(()=>fail(Error('timeout')),120000)
+ engine.postMessage({blob:photos[i].blob,choices:Object.keys(photoLabels)})
+ }
+ const loaded=!!engine
+ if(!loaded){
+ status('Chargement du modèle photo…')
+ const url=URL.createObjectURL(new Blob(['('+photoWorker.toString()+')()'],{type:'text/javascript'}))
+ try{engine=new Worker(url,{type:'module'})}finally{URL.revokeObjectURL(url)}
+ timer=setTimeout(()=>fail(Error('timeout')),300000)
+ }
+ engine.onerror=()=>fail(Error('worker'))
+ engine.onmessage=({data})=>{
+ if(data.error)return fail(Error(data.error))
+ if(data.percent!=null)status('Chargement du modèle photo · '+data.percent+' %')
+ if(data.ready)next()
+ if(data.scores){lines.push(photoLine(data.scores,i,photos[i].note));i++;next()}
+ }
+ if(loaded)next()
+ })
+}
+async function gen(){
+ if(analysisJob||!R.photos.length)return
+ const draft=R,job=new AbortController(),signal=job.signal
+ const status=t=>{if(R===draft&&$('#gs'))$('#gs').textContent=t}
+ const obs=fv('obs'),prior=R.text
+ analysisJob=job
+ const controls=[...document.querySelectorAll('#ph input,#ph button,#pf,#gb,#sv,#tx,#f_obs,#notesBtn,#addPhoto')]
+ controls.forEach(x=>x.disabled=true)
+ $('#sb').hidden=false
+ try{
+ const photos=draft.photos.map(p=>({note:p.note||'',blob:p.blob||dataBlob(p.d)}))
+ const lines=await localVision(photos,status,signal)
+ if(signal.aborted||R!==draft||!$('#tx'))return
+ draft.beforeAI=prior
+ R.text=[prior,composeDraft(lines,obs)].filter(Boolean).join('\n\n')
+ $('#tx').value=R.text;prev();$('#undoAI').hidden=false
+ status('Brouillon ajouté. Vérifiez les constats et précisez les travaux avant d’enregistrer.')
+ $('#tx').scrollIntoView({block:'center',behavior:'smooth'})
+ }catch(e){status(signal.aborted?'Analyse arrêtée. Texte conservé.':'Analyse indisponible. Vérifiez la connexion et la mémoire de l’appareil, puis réessayez dans un navigateur récent. Votre texte est conservé.')}
+ finally{controls.forEach(x=>x.disabled=false);if(R===draft&&$('#sb'))$('#sb').hidden=true;analysisJob=null}
+}
+function dataBlob(d){
+ const bytes=Uint8Array.from(atob(d.split(',')[1]),x=>x.charCodeAt(0))
+ return new Blob([bytes],{type:'image/jpeg'})
+}
+function undoDraft(){
+ if(!confirm('Revenir au texte précédant la génération, y compris si vous avez modifié le brouillon ?'))return
+ $('#tx').value=R.text=R.beforeAI;prev();$('#undoAI').hidden=true
+}
 async function saveRep(){if(!fv("client"))return toast("Indiquez le client");if(!R.text.trim())return toast('Rédigez d’abord le rapport');
  const b=$('#sv');b.disabled=true;const rid=R.rid||uid(),old=R.rid?D.reports.find(x=>x.id===rid):null,n={...rf(),obs:fv('obs'),iid:R.iid||'',text:R.text,by:old?old.by:ME,date:old?old.date:iso(),n:R.photos.length};
  try{if(R.rid){const q=await DB.collection('photos').where('rid','==',rid).get();await Promise.all(q.docs.map(d=>DB.doc('photos/'+d.id).delete()))}
