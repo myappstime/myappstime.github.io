@@ -1,0 +1,21 @@
+name: Vérification SGF One
+on:
+  push:
+    branches: [main]
+    paths: ['sgf-one/index.html', '.github/workflows/sgf-one-check.yml']
+permissions: {}
+jobs:
+  verifier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Vérifier la page publique SGF One
+        run: |
+          for i in {1..12}; do
+            if curl -fsSL --max-time 10 https://myappstime.github.io/sgf-one/ -o page.html && grep -Fq '<title>SGF One' page.html; then
+              echo "SGF One disponible"
+              exit 0
+            fi
+            sleep 10
+          done
+          exit 1
