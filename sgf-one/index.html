@@ -272,7 +272,19 @@ window.APP_CONFIG={aiEndpoint:/*LOCAL*/false?"/ia":""};
 const cfg=window.APP_CONFIG||{},K=storageName;let S={};try{S=JSON.parse(localStorage.getItem(K)||'{}')}catch(e){}
 const L={},clone=o=>JSON.parse(JSON.stringify(o)),save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){throw new Error('Stockage local plein')}};
 const docs=c=>Object.entries(S[c]||{}).map(([id,d])=>({id,data:()=>clone(d)})),emit=c=>(L[c]||[]).forEach(f=>setTimeout(()=>f({docs:docs(c)}),0)),cr=p=>{const i=p.indexOf('/');return[p.slice(0,i),p.slice(i+1)]};
-const db={mergePlan(list){const interv={...S.interv};for(const item of list)interv[item.id]={...interv[item.id],...item};const next={...S,interv};localStorage.setItem(K,JSON.stringify(next));S=next;emit('interv')},collection:c=>({onSnapshot(f){(L[c]=L[c]||[]).push(f);setTimeout(()=>f({docs:docs(c)}),0);return()=>{}},where(a,o,v){return{get:async()=>({docs:docs(c).filter(x=>x.data()[a]===v)})}}}),
+const db={resetWeek(a,b,expected){
+ const raw=localStorage.getItem(K)||'{}'
+ if(JSON.stringify(JSON.parse(raw))!==JSON.stringify(S))return false
+ const interv={...S.interv}
+ const ids=Object.keys(interv).filter(id=>interv[id].date>=a&&interv[id].date<=b)
+ if(ids.length!==expected.size||ids.some(id=>!expected.has(id)))return false
+ for(const id of ids)delete interv[id]
+ const next={...S,interv}
+ localStorage.setItem(K,JSON.stringify(next))
+ S=next
+ emit('interv')
+ return true
+},mergePlan(list){const interv={...S.interv};for(const item of list)interv[item.id]={...interv[item.id],...item};const next={...S,interv};localStorage.setItem(K,JSON.stringify(next));S=next;emit('interv')},collection:c=>({onSnapshot(f){(L[c]=L[c]||[]).push(f);setTimeout(()=>f({docs:docs(c)}),0);return()=>{}},where(a,o,v){return{get:async()=>({docs:docs(c).filter(x=>x.data()[a]===v)})}}}),
  doc:p=>{const[c,id]=cr(p);return{set:async d=>{(S[c]=S[c]||{})[id]=clone(d);save();emit(c)},update:async d=>{const o=(S[c]||{})[id];if(!o)throw new Error('document introuvable');Object.assign(o,clone(d));save();emit(c)},delete:async()=>{if(S[c])delete S[c][id];save();emit(c)}}}};
 const user={id:async()=>memberId,canEdit:async()=>directory.admin,isOwner:async()=>directory.admin,profiles:async ids=>Object.fromEntries(directory.people.map(p=>[p.id,{name:p.name}]))};
 const b64=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r({media_type:b.type||'image/jpeg',data:String(f.result).split(',')[1]});f.readAsDataURL(b)});
@@ -771,12 +783,27 @@ const valBlock=i=>{const m=i.mat||[];if(!m.length)return'';const all=m.every(x=>
  return i.mv?`<p><span class="bd">Matériel validé${i.mvb?' par '+esc(nm(i.mvb)):''}${i.mva?' le '+fd(i.mva):''}</span></p>`:`<p>${all?`<button class="btn" onclick="mval('${i.id}')">Valider le matériel</button>`:'<span class="mut">Cochez tout le matériel pour pouvoir le valider.</span>'}</p>`};
 function mval(id){const i=D.interv.find(x=>x.id===id);if(!i||!(i.mat||[]).length||!i.mat.every(x=>x.c))return toast('Cochez d’abord tout le matériel');
  const d={mv:true,mvb:ME,mva:iso()};Object.assign(i,d);DB.doc('interv/'+id).update(d).catch(()=>toast('Écriture refusée'));cur().keep=1;draw();toast('Matériel validé')}
+function resetPlanningWeek(a,b){
+ if(!adm())return
+ const ids=new Set(D.interv.filter(i=>i.date>=a&&i.date<=b).map(i=>i.id))
+ if(!ids.size)return toast('Cette semaine est déjà vide.')
+ if(!confirm('Réinitialiser la semaine du '+fd(a)+' au '+fd(b)+' ?\n\nInterventions à supprimer sur cet appareil : '+ids.size+' (toutes les équipes, même masquées).\nLe matériel associé sera supprimé. Les rapports et les autres semaines seront conservés.\n\nCette action est définitive.'))return
+ try{
+  if(!DB.resetWeek(a,b,ids))return toast('Planning modifié. Rechargez la page avant de réessayer.')
+ }catch{return toast('Réinitialisation impossible. Vérifiez le stockage local.')}
+ D.interv=D.interv.filter(i=>!ids.has(i.id))
+ PL.f=''
+ cur().keep=1
+ draw()
+ toast('Planning de la semaine réinitialisé')
+}
 function plf(k){PL.f=PL.f===k?'':k;cur().keep=1;draw()}
 function plw(n){PL.w=n?PL.w+n:0;cur().keep=1;draw()}
 V.plan=()=>{const m=mon(PL.w),ds=[...Array(7)].map((_,i)=>{const d=new Date(m);d.setDate(m.getDate()+i);return d}),a=iso(ds[0]),b=iso(ds[6]),td=iso(),
  wk=D.interv.filter(i=>vis(i)&&i.date>=a&&i.date<=b),ppl=[...new Set(wk.map(pk))],sh=wk.filter(i=>!PL.f||pk(i)===PL.f);
  return (lead()?`<p><button class="btn" onclick="push('newint',{})">Planifier</button>${adm()?` <button class="btn o" onclick="push('imp',{})">Import avancé</button>`:''}${adm()?` <button class="btn o" onclick="push('dvs',{})">Importer un devis</button>`:''}</p>`:'')
  +`<div class="wk"><button onclick="plw(-1)" aria-label="Semaine précédente">‹</button><b>Semaine du ${ds[0].getDate()} au ${ds[6].getDate()} ${MS[ds[6].getMonth()]}</b><button onclick="plw(1)" aria-label="Semaine suivante">›</button></div>`
+ +(adm()&&wk.length?`<p style="text-align:center"><button type="button" class="btn o" style="color:#b42318;border-color:currentColor" onclick="resetPlanningWeek('${a}','${b}')">Réinitialiser la semaine</button></p>`:'')
  +(PL.w?`<p style="text-align:center;margin:-4px 0 10px"><button class="chip" onclick="plw(0)">Revenir à cette semaine</button></p>`:'')
  +(lead()&&ppl.length>1?`<div class="chips">${ppl.map(k=>{const i=wk.find(x=>pk(x)===k);return `<button class="chip${PL.f===k?' on':''}" data-k="${esc(k)}" onclick="plf(this.dataset.k)"><i style="background:${ic(i)}"></i>${esc(pn(i))}</button>`}).join('')}</div>`:'')
  +(!lead()&&ppl.length?`<p class="mut" style="margin:0 0 4px">Votre couleur : <span class="chip" style="padding:2px 9px"><i style="background:${ic(wk[0])}"></i>${esc(pn(wk[0]))}</span></p>`:'')
