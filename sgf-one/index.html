@@ -171,6 +171,7 @@ body.locked #identity .eyebrow{font-size:20px;letter-spacing:-.03em}
 </form>
 <output id="accountStatus" role="status"></output>
 <button type="button" class="btn o" id="accountSwitch"></button>
+<button type="button" class="btn o" id="recoverSGF" onclick="recoverSGF()">Invitation déjà ouverte ou mot de passe oublié ?</button>
 <div id="myGroup"></div>
 <button type="button" class="btn o" id="accountExit" hidden onclick="signOutSGF()">Se déconnecter</button>
 </dialog>
@@ -183,7 +184,7 @@ const byId=id=>document.getElementById(id)
 async function accountClient(){
  if(!sgfClient){
  const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.8/+esm')
- sgfClient=createClient('https://zuiqmbpmsieiioprtszq.supabase.co','sb_publishable_-bxpf7ZXckgZ0sXdGrQDRQ_ADvQlnVi',{auth:{storageKey:accountKey,persistSession:false,detectSessionInUrl:false,flowType:'pkce'}})
+ sgfClient=createClient('https://zuiqmbpmsieiioprtszq.supabase.co','sb_publishable_-bxpf7ZXckgZ0sXdGrQDRQ_ADvQlnVi',{auth:{storageKey:accountKey,persistSession:false,detectSessionInUrl:false,flowType:'implicit'}})
  }
  return sgfClient
 }
@@ -199,11 +200,12 @@ function closeIdentity(){if(unlocked){byId('memberForm').elements.password.value
 byId('identity').addEventListener('cancel',e=>{if(!unlocked)e.preventDefault()})
 function accountMode(mode){
  memberMode=mode
+ byId('recoverSGF').hidden=mode!=='login'
  const f=byId('memberForm'),login=mode==='login',edit=mode==='edit'
  byId('accountHeading').textContent=edit?'Mon profil professionnel':login?'Connexion':'Créer un compte'
  byId('memberFields').hidden=byId('memberFields').disabled=login
  byId('credentials').hidden=byId('credentials').disabled=edit
- f.elements.password.value='';f.elements.password.autocomplete=login?'current-password':'new-password'
+ f.elements.email.readOnly=false;f.elements.password.value='';f.elements.password.autocomplete=login?'current-password':'new-password'
  byId('accountSubmit').textContent=edit?'Enregistrer mon profil':login?'Se connecter':'Créer mon compte'
  byId('accountSwitch').hidden=edit
  byId('accountSwitch').textContent=login?'Créer un compte':'J’ai déjà un compte'
@@ -652,23 +654,42 @@ async function sendInvite(e){
  out.innerHTML=(err.message==='limit'?'Limite d’envoi atteinte.':'Envoi automatique non confirmé.')+' Vous pouvez envoyer une invitation manuellement.<br><a class="btn o" href="sms:?body='+message+'">Préparer un SMS</a> <a class="btn o" href="mailto:'+encodeURIComponent(body.email)+'?subject=Invitation%20SGF%20One&body='+message+'">Préparer un e-mail</a>'
  }finally{f.inert=false}
 }
-async function acceptInvite(){
- const hash=new URLSearchParams(location.hash.slice(1))
- if(hash.has('error_description')){history.replaceState(null,'',location.pathname);byId('accountStatus').textContent='Lien invalide ou expiré. Demandez une nouvelle invitation.';return}
- if(hash.get('type')!=='invite'||!hash.get('access_token'))return
- history.replaceState(null,'',location.pathname)
- const note=byId('accountStatus'),f=byId('memberForm')
- f.inert=true;byId('accountSwitch').hidden=true
+async function recoverSGF(){
+ const f=byId('memberForm'),note=byId('accountStatus'),button=byId('recoverSGF')
+ if(!f.elements.email.reportValidity())return
+ const email=f.elements.email.value.trim()
+ if(!confirm('Envoyer un lien pour définir votre mot de passe à '+email+' ?'))return
+ button.disabled=true
  try{
  const c=await accountClient()
- const {data,error}=await c.auth.setSession({access_token:hash.get('access_token'),refresh_token:hash.get('refresh_token')})
- if(error||!data.user?.email)throw Error()
- memberMode='invite';byId('accountHeading').textContent='Activer mon compte'
+ const {error}=await c.auth.resetPasswordForEmail(email,{redirectTo:'https://myappstime.github.io/sgf-one/'})
+ if(error)throw error
+ note.textContent='Si cette adresse est enregistrée, ouvrez le dernier e-mail reçu pour choisir votre mot de passe. Pensez aux indésirables.'
+ }catch{note.textContent='Envoi impossible. Vérifiez votre adresse ou réessayez dans quelques minutes.'}
+ finally{button.disabled=false}
+}
+async function acceptInvite(){
+ const hash=new URLSearchParams(location.hash.slice(1)),type=hash.get('type')
+ const note=byId('accountStatus'),f=byId('memberForm')
+ const clean=()=>history.replaceState(null,'',location.pathname)
+ const fail=()=>{accountMode('login');note.textContent='Lien invalide ou expiré. Saisissez votre e-mail puis utilisez « Invitation déjà ouverte ou mot de passe oublié ? ».'}
+ if(hash.has('error_description')){clean();fail();return}
+ if(!['invite','recovery'].includes(type))return
+ const token=hash.get('token_hash'),access_token=hash.get('access_token'),refresh_token=hash.get('refresh_token')
+ clean()
+ if(!token&&!(access_token&&refresh_token)){fail();return}
+ f.inert=true;byId('accountSwitch').hidden=true;byId('recoverSGF').hidden=true
+ note.textContent='Vérification du lien…'
+ try{
+ const c=await accountClient()
+ const {data,error}=token?await c.auth.verifyOtp({token_hash:token,type}):await c.auth.setSession({access_token,refresh_token})
+ if(error||!data.user?.email||!data.session)throw Error()
+ memberMode='invite';byId('accountHeading').textContent=type==='invite'?'Activer mon compte SGF One':'Choisir mon mot de passe'
  f.elements.email.value=data.user.email;f.elements.email.readOnly=true
  f.elements.password.autocomplete='new-password'
  byId('accountSubmit').textContent='Définir mon mot de passe et accéder à SGF One'
- note.textContent='Vérifiez votre adresse puis choisissez un mot de passe personnel.'
- }catch{accountMode('login');note.textContent='Invitation invalide ou expirée. Demandez un nouveau lien.'}
+ note.textContent='Vérifiez votre adresse puis choisissez un mot de passe personnel de 8 caractères minimum.'
+ }catch{fail()}
  finally{f.inert=false}
 }
 openIdentity()
