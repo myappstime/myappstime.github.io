@@ -115,7 +115,7 @@ button,.row{cursor:pointer}
 .actions{display:flex;gap:10px;margin:16px 0 24px}.actions button{flex:1}
 @media(max-width:520px){.top h1{position:static;flex:1;font-size:17px}.summary{padding:18px}.summary h2{font-size:20px}}
 </style>
-</head>
+<style>.schedule{overflow-wrap:anywhere}.schedule .wk{text-align:center;gap:6px}.schedule .wk button{min-width:44px;min-height:44px}.schedule .panel{padding:clamp(12px,3vw,22px)}.schedule .btn{max-width:100%;white-space:normal;overflow-wrap:anywhere}.schedule button:disabled{opacity:.48;cursor:default}.schedule progress{width:100%;height:10px;accent-color:#087974}.supply,.review{display:flex;align-items:center;gap:10px;min-height:54px;border-bottom:1px solid var(--bd);padding:10px 0}.supply input,.review input{width:24px;height:24px;flex:none;accent-color:#087974}.supply span{flex:1}.supply b{max-width:40%;text-align:right}.line,.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:7px;margin:9px 0}.line{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) 40px}.schedule input,.schedule select,.schedule textarea{min-width:0;max-width:100%;font-size:16px}.line button{background:var(--soft);border:none;color:#b42318;border-radius:10px;font-size:21px}.draft{scroll-margin:88px}.schedule .tools{display:flex;justify-content:space-between}.schedule .mut{line-height:1.45}#suggestions{max-height:38vh;overflow:auto}#suggestions button{text-align:left;width:98%}@media(max-width:540px){.line{grid-template-columns:1fr 1fr 44px}.line input:first-child{grid-column:1/-1}.pair{grid-template-columns:1fr}.schedule .wk b{font-size:14px}.schedule .tools .btn{padding:10px}}</style></head>
 <body class="locked">
 <header class="top"><button class="bk" id="bk"></button><h1 id="t"></h1><span class="sgf">SGF <b>One</b></span></header>
 <main id="m"></main>
@@ -309,20 +309,240 @@ V.team=()=>{
 V.today=()=>`<div class="sgfProfile">${memberCard()}</div><section class="summary"><svg viewBox="0 0 200 140" fill="none" stroke="#92defe" stroke-width="1.6"><path d="M0 140V85L90 39 200 89M28 140V94L90 62 200 111M90 62V140M116 140V93L170 119V140M122 53V17H145V64M0 120L90 76"/></svg>
 <h2>${new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'}).replace(/^./,x=>x.toUpperCase())}</h2>
 <div><span><strong>${directory.people.length}</strong>${directory.admin?'Membres':'Membres visibles'}</span><span><strong>${directory.teams.length}</strong>Équipes</span></div></section>
-<div class="actions"><button class="btn" onclick="push('team')">Équipes</button>${directory.admin?'<button class="btn o" onclick="push(\'users\')">Gérer les membres</button>':''}</div>
+<p><button class="btn" onclick="push('plan')">Planning de la semaine</button></p><div class="actions"><button class="btn" onclick="push('team')">Équipes</button>${directory.admin?'<button class="btn o" onclick="push(\'users\')">Gérer les membres</button>':''}</div>
 <button class="btn o" onclick="signOutSGF()">Se déconnecter</button>`
-const labels={today:'Accueil',users:'Membres',team:'Équipes'}
-const icons={today:'M3 10L12 3L21 10V21H15V14H9V21H3Z',users:'M16 8a4 4 0 1 1-8 0a4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0',team:'M12 8a3.5 3.5 0 1 1-7 0a3.5 3.5 0 1 1 7 0M2 20a6.5 6 0 0 1 13 0M16 5a3.5 3.5 0 0 1 0 7M17 14q5 1 5 6'}
+const labels={today:'Accueil',plan:'Planning',users:'Membres',team:'Équipes'}
+const icons={plan:'M3 5H21V21H3ZM7 2V8M17 2V8M3 10H21M7 15H11',today:'M3 10L12 3L21 10V21H15V14H9V21H3Z',users:'M16 8a4 4 0 1 1-8 0a4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0',team:'M12 8a3.5 3.5 0 1 1-7 0a3.5 3.5 0 1 1 7 0M2 20a6.5 6 0 0 1 13 0M16 5a3.5 3.5 0 0 1 0 7M17 14q5 1 5 6'}
 let view='today'
-function push(next){view=next;draw();window.scrollTo(0,0)}
+function push(next){if(editor){if(busy)return;if(document.querySelector(".draft")&&!confirm("Quitter et abandonner les brouillons non publiés ?"))return;closeWeekEditor()}view=next;draw();window.scrollTo(0,0)}
 function draw(){
  if(view==='users'&&!directory.admin)view='today'
  byId('bk').style.visibility=view==='today'?'hidden':'visible'
  byId('bk').textContent='‹ Accueil'
  byId('bk').onclick=()=>push('today')
  byId('t').textContent=labels[view]
- byId('m').innerHTML=V[view]()
+ byId('m').innerHTML=V[view]();if(view==='plan'){closeWeekEditor();loadWeek()}
  byId('tb').innerHTML=Object.keys(labels).filter(k=>k!=='users'||directory.admin).map(k=>`<button onclick="push('${k}')" ${view===k?'class="on" aria-current="page"':''}><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${icons[k]}"/></svg>${labels[k]}</button>`).join('')
 }
+const localDate=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')
+function shift(s,n){const d=new Date(s+'T12:00');d.setDate(d.getDate()+n);return localDate(d)}
+function monday(s){return shift(s,-((new Date(s+'T12:00').getDay()+6)%7))}
+const dateLabel=s=>new Date(s+'T12:00').toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'})
+let week=monday(localDate(new Date())),jobs=[],busy=false,requestNo=0,editor=false,photoURL=''
+V.plan=()=>`<section class="schedule"><div class="wk"><button aria-label="Semaine précédente" onclick="moveWeek(-7)">‹</button><b>${dateLabel(week)} – ${dateLabel(shift(week,6))}</b><button aria-label="Semaine suivante" onclick="moveWeek(7)">›</button></div>
+<div class="tools"><button class="btn o" onclick="moveWeek(0)">Cette semaine</button><button class="btn o" onclick="loadWeek()">Actualiser</button></div>
+${directory.admin?`<section class="panel"><div class="eyebrow">ORGANISATION</div><h2>Planning de la semaine</h2>
+<button class="btn" onclick="editWeek()">＋ Intervention</button><button class="btn o" onclick="editWeek(null,true)">Importer une photo</button>
+<p class="mut">Ajoutez le devis à l’intervention avant de publier. Seuls les détails et le matériel sont partagés avec l’équipe.</p></section>`:''}
+<div id="weekList" aria-live="polite">Chargement…</div></section>`
+function moveWeek(delta){if(busy)return;week=delta?shift(week,delta):monday(localDate(new Date()));draw()}
+async function weekRPC(op,args){
+ const {data,error}=await sgfClient.rpc('sgf_week',{op,args})
+ if(error)throw error
+ return data
+}
+async function loadWeek(){
+ const el=byId('weekList');if(!el||busy||editor)return
+ const token=++requestNo
+ try{
+ const list=await weekRPC('list',{day:week})
+ if(token!==requestNo||!el.isConnected)return
+ jobs=list
+ const html=list.map(jobCard).join('')||'<p class="empty">Aucune intervention pour cette semaine.</p>'
+ if(el._html!==html){el.innerHTML=html;el._html=html}
+ }catch{if(token===requestNo){el.innerHTML='<p>Planning indisponible. Vérifiez la connexion puis actualisez.</p>';el._html=''}}
+}
+function jobCard(j,n){
+ const m=j.materials,count=m.filter(x=>x.ok).length,ready=m.length>0&&count===m.length
+ return `<article class="panel"><div class="eyebrow">${dateLabel(j.day)} ${j.at_time?.slice(0,5)||''} · ${esc(j.label||'Équipe à réaffecter')}</div>
+ <h2>${esc(j.title)}</h2><p>${esc(j.address)}</p>
+ <strong>Matériel vérifié · ${count}/${m.length}</strong><progress max="${m.length||1}" value="${count}"></progress>
+ ${m.map((x,k)=>`<label class="supply"><input type="checkbox" ${x.ok?'checked':''} ${j.started?'disabled':''} onchange="actJob(${n},'check',{index:${k},ok:this.checked})"><span>${esc(x.name)}</span><b>${esc(x.qty.replace('.',','))} ${esc(x.unit)}</b></label>`).join('')}
+ ${j.started?`<p class="jobTag">Démarrée le ${new Date(j.started).toLocaleString('fr-FR')}</p>`:`
+ <p class="mut">${!m.length?'Liste de matériel à compléter avant le départ.':ready?'Tout le matériel est validé.':'Vérifiez chaque quantité puis cochez chaque article.'}</p>
+ <button class="btn" ${ready?'':'disabled'} onclick="actJob(${n},'start')">Commencer l’intervention</button>
+ ${directory.admin?`<button class="btn o" onclick="editWeek(jobs[${n}])">Modifier / devis</button><button class="btn o" onclick="actJob(${n},'delete')">Supprimer</button>`:''}`}
+ </article>`
+}
+async function actJob(n,op,extra={}){
+ if(busy)return
+ const j=jobs[n]
+ if(op!=='check'&&!confirm((op==='start'?'Confirmer le démarrage de ':'Supprimer ')+j.title+' ?'))return
+ busy=true;requestNo++
+ const el=byId('weekList');el.inert=true;el._html=''
+ try{await weekRPC(op,{id:j.id,rev:j.rev,...extra})}
+ catch{toast('Action non enregistrée. Vérifiez le planning actualisé.')}
+ finally{busy=false;await loadWeek();el.inert=false}
+}
+setInterval(()=>{if(view==='plan'&&!document.hidden&&!editor)loadWeek()},20000)
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&view==='plan'&&!editor)loadWeek()})
+function closeWeekEditor(){
+ editor=false
+ if(photoURL)URL.revokeObjectURL(photoURL)
+ photoURL=''
+}
+function editWeek(job=null,photo=false){
+ if(!directory.admin||busy)return
+ if(!directory.teams.length){toast('Créez une équipe avant de planifier.');return push('team')}
+ editor=true;requestNo++
+ byId('m').innerHTML=`<section class="schedule"><button class="btn o" onclick="push('plan')">‹ Planning</button>
+ ${photo?`<div class="panel"><h2>Photo du planning</h2><label>Prendre ou choisir une photo<input type="file" accept="image/*" onchange="readPlan(this)"></label>
+ <div id="preview"></div><p id="scanNote" role="status">Une ligne par chantier. Pour un tableau complexe, vérifiez les dates et les équipes sur l’image.</p>
+ <div id="suggestions"></div></div>`:''}
+ <div id="drafts"></div>${job?'':'<button class="btn o" onclick="addDraft()">＋ Autre intervention</button>'}</section>`
+ if(!photo)addDraft(job||{});else byId('m').querySelector('input[type=file]').click()
+}
+function addDraft(j={}){
+ const f=document.createElement('form');f.className='panel draft'
+ f.innerHTML=`<h2>${j.id?'Modifier l’intervention':'Intervention à vérifier'}</h2>
+ <label>Équipe<select name="team" required><option value="">Choisir une équipe</option>${directory.teams.map(t=>`<option value="${t.id}" ${j.team===t.id?'selected':''}>${esc(t.name)} (${t.ids.length})</option>`).join('')}</select></label>
+ <div class="pair"><label>Date<input type="date" name="day" required value="${esc(j.day??week)}"></label><label>Heure<input type="time" name="at_time" value="${esc(j.at_time?.slice(0,5)||'')}"></label></div>
+ <label>Chantier / client<input required maxlength="180" name="title" value="${esc(j.title||'')}"></label>
+ <label>Adresse et consignes<textarea name="address" maxlength="400">${esc(j.address||'')}</textarea></label>
+ <h3>Matériel à préparer</h3><label>Devis PDF ou photo<input type="file" accept="image/*,.pdf,application/pdf" onchange="readQuote(this)"></label>
+ <p class="mut notice" role="status">Vérifiez les lignes, les quantités et les unités. Sans matériel, le démarrage reste bloqué.</p>
+ <div class="items"></div><button type="button" class="btn o" onclick="addSupply(this.form)">＋ Matériel</button>
+ <label class="review"><input type="checkbox" required> J’ai vérifié le chantier et la liste de matériel.</label>
+ <button class="btn" type="submit">${j.id?'Enregistrer':'Publier pour l’équipe'}</button>
+ <button type="button" class="btn o" onclick="this.form.remove()">Retirer ce brouillon</button>`
+ byId('drafts').append(f)
+ ;(j.materials||[]).forEach(x=>addSupply(f,x))
+ f.oninput=e=>{if(e.target.type!=='checkbox')f.querySelector('.review input').checked=false}
+ f.onsubmit=async e=>{
+ e.preventDefault();if(busy||f.dataset.reading)return
+ const args=Object.fromEntries(new FormData(f));args.materials=[...f.querySelectorAll('.line')].map(row=>{const [name,qty,unit]=[...row.querySelectorAll('input')].map(x=>x.value.trim());return {name,qty:qty.replace(',','.'),unit}})
+ if(j.id){if(!confirm('Enregistrer et remettre toutes les validations à zéro ?'))return;args.id=j.id;args.rev=j.rev}
+ const group=directory.teams.find(t=>t.id===args.team)
+ if(!group?.ids.length&&!confirm('Cette équipe est vide. Publier quand même et ajouter les membres ensuite ?'))return
+ busy=true;f.inert=true
+ try{await weekRPC('save',args);week=monday(args.day);f.remove();toast('Intervention publiée')
+ if(editor&&!document.querySelector('.draft')&&!byId('preview'))push('plan')
+ }catch(err){alert(err.message==='refresh_required'?'Intervention modifiée ou démarrée. Actualisez le planning.':'Publication impossible. Vérifiez les champs et votre connexion.')}
+ finally{busy=false;f.inert=false;if(!editor&&view==='plan')loadWeek()}
+ }
+}
+function addSupply(f,x={}){
+ const row=document.createElement('div');row.className='line'
+ row.innerHTML=`<input required maxlength="200" aria-label="Matériel" placeholder="Matériel" value="${esc(x.name||'')}"><input required inputmode="decimal" pattern="[0-9]{1,9}([.,][0-9]{1,5})?" aria-label="Quantité" placeholder="Qté" value="${esc(x.qty||'')}"><input required maxlength="25" aria-label="Unité" placeholder="Unité" value="${esc(x.unit||'')}"><button type="button" aria-label="Retirer cet article" onclick="this.form.querySelector('.review input').checked=false;this.parentNode.remove()">×</button>`
+ f.querySelector('.items').append(row);f.querySelector('.review input').checked=false
+}
+
+const loaders={}
+function library(src){
+ if(!loaders[src])loaders[src]=new Promise((resolve,reject)=>{
+ const el=document.createElement('script');el.src=src;el.onload=resolve;el.onerror=()=>{delete loaders[src];reject(Error('Bibliothèque indisponible'))};document.head.appendChild(el)
+ })
+ return loaders[src]
+}
+async function scanText(file,note){
+ let worker,doc
+ async function recognize(canvas){
+ note.textContent='Lecture sur cet appareil… Le premier chargement peut prendre une minute.'
+ await library('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js')
+ if(!worker)worker=await Tesseract.createWorker('fra',1,{workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js'})
+ const result=await worker.recognize(canvas)
+ return result.data.text
+ }
+ try{
+ const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d')
+ if(!/\.pdf$/i.test(file.name)&&file.type!=='application/pdf'){
+ const img=new Image(),url=URL.createObjectURL(file)
+ try{img.src=url;await img.decode()
+ const scale=Math.min(2,2300/Math.max(img.naturalWidth,img.naturalHeight))
+ canvas.width=img.naturalWidth*scale;canvas.height=img.naturalHeight*scale
+ ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height)
+ return await recognize(canvas)
+ }finally{URL.revokeObjectURL(url)}
+ }
+ const pdf=await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs')
+ pdf.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs'
+ doc=await pdf.getDocument({data:await file.arrayBuffer(),isEvalSupported:false}).promise
+ const result=[]
+ for(let n=1;n<=doc.numPages;n++){
+ if(!note.isConnected)throw Error('cancel')
+ note.textContent='Page '+n+' sur '+doc.numPages
+ const page=await doc.getPage(n),rows=[]
+ for(const item of (await page.getTextContent()).items.filter(i=>i.str?.trim()).sort((a,b)=>b.transform[5]-a.transform[5])){
+ const y=item.transform[5]
+ if(!rows.length||Math.abs(rows.at(-1).y-y)>3)rows.push({y,cells:[]})
+ rows.at(-1).cells.push(item)
+ }
+ const lines=rows.map(r=>r.cells.sort((a,b)=>a.transform[4]-b.transform[4]).map(i=>i.str.trim()).join(' '))
+ if(lines.length&&(materialLines(lines.join('\n')).length||lines.length>10))result.push(lines.join('\n'))
+ else{
+ const v=page.getViewport({scale:1}),viewport=page.getViewport({scale:Math.min(3,2200/Math.max(v.width,v.height))})
+ canvas.width=viewport.width;canvas.height=viewport.height
+ await page.render({canvasContext:ctx,viewport}).promise
+ result.push(await recognize(canvas))
+ }
+ page.cleanup()
+ }
+ return result.join('\n')
+ }finally{if(worker)await worker.terminate();if(doc)await doc.destroy()}
+}
+function materialLines(text){
+ const items=[]
+ for(const l of text.split(/\r?\n/)){
+ const line=l.trim().replace(/\s+/g,' ')
+ if(/^(total|sous.total|tva|main.d.|pose |forfait pose|remise|transport|montant|acompte)/i.test(line))continue
+ const a=line.match(/^(.+?)\s+(\d+(?:[,.]\d+)?)\s*(m²|m2|m³|m3|ml|m|kg|l|u|unités?|rouleaux?|pièces?|sacs?|boîtes?|lots?|bidons?|plaques?|pcs|pce)(?=\s|$)/i)
+ const b=!a&&line.match(/^(.+?)\s+(m²|m2|m³|m3|ml|m|kg|l|u|unités?|rouleaux?|pièces?|sacs?|boîtes?|lots?|bidons?|plaques?|pcs|pce)\s+(\d+(?:[,.]\d+)?)(?=\s|$)/i)
+ if(a||b)items.push({name:(b||a)[1],qty:b?b[3]:a[2],unit:b?b[2]:a[3]})
+ }
+ return items
+}
+function proposal(line,base){
+ const w=line.toLowerCase().match(/\b(lun|mar|mer|jeu|ven|sam|dim)(?:di|credi|dredi|edi|anche)?\b/)
+ const date=line.match(/\b([0-3]?\d)[\/.-]([01]?\d)(?:[\/.-](\d{4}|\d{2}))?\b/)
+ const time=line.match(/\b([01]?\d|2[0-3])\s*[:hH]\s*([0-5]\d)?\b/)
+ let day=w?shift(base,['lun','mar','mer','jeu','ven','sam','dim'].indexOf(w[1])):''
+ if(date){
+ const days=Array.from({length:7},(_,i)=>shift(base,i))
+ day=days.find(d=>+d.slice(8)===+date[1]&&+d.slice(5,7)===+date[2]&&(!date[3]||d.slice(0,4).endsWith(date[3])))||''
+ }
+ const groups=directory.teams.filter(t=>nz(line).includes(nz(t.name)))
+ let title=line
+ for(const m of [w,date,time])if(m)title=title.replace(new RegExp(m[0].replaceAll('.', '[.]'),'i'),'')
+ if(groups.length===1)title=title.replace(groups[0].name,'')
+ return {title:title.replace(/^[\s|:–-]+/,'').trim(),team:groups.length===1?groups[0].id:'',day,at_time:time?time[1].padStart(2,'0')+':'+(time[2]||'00'):''}
+}
+function displayText(container,text){
+ const details=document.createElement('details'),summary=document.createElement('summary'),p=document.createElement('p')
+ summary.textContent='Vérifier le texte lu';p.style.whiteSpace='pre-wrap';p.textContent=text
+ details.append(summary,p);container.after(details)
+}
+async function readPlan(input){
+ const f=input.files[0],note=byId('scanNote'),box=byId('suggestions'),base=week
+ if(!f)return
+ input.disabled=true;box.replaceChildren();if(photoURL)URL.revokeObjectURL(photoURL)
+ photoURL=URL.createObjectURL(f)
+ const img=new Image();img.src=photoURL;img.alt='Planning à vérifier';img.style.width='100%';byId('preview').replaceChildren(img)
+ try{
+ const text=await scanText(f,note);if(!input.isConnected)return
+ note.textContent='Touchez chaque ligne utile pour créer son brouillon. Vérifiez la date et l’équipe avant de publier.'
+ for(const line of text.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)){
+ const b=document.createElement('button');b.className='btn o';b.textContent='＋ '+line
+ b.onclick=()=>{addDraft(proposal(line,base));b.disabled=true;byId('drafts').lastElementChild.scrollIntoView({block:'start'})}
+ box.append(b)
+ }
+ if(!box.children.length)throw Error('empty')
+ }catch{note.textContent='Lecture impossible. Utilisez la photo affichée pour saisir les interventions.'}
+ finally{input.disabled=false;input.value='';if(input.isConnected&&!box.children.length)addDraft()}
+}
+async function readQuote(input){
+ const f=input.form,file=input.files[0],note=f.querySelector('.notice')
+ if(!file)return
+ input.disabled=true;f.dataset.reading='1';f.querySelector('[type=submit]').disabled=true
+ note.textContent='Lecture du devis…'
+ try{
+ const text=await scanText(file,note);if(!input.isConnected)return
+ displayText(note,text)
+ const lines=materialLines(text)
+ lines.forEach(x=>addSupply(f,x))
+ note.textContent=lines.length?lines.length+' ligne(s) ajoutée(s). Comparez avec le devis et corrigez les quantités, les oublis ou les doublons.':'Aucune quantité reconnue. Ajoutez les articles manuellement.'
+ }catch{note.textContent='Lecture impossible. Essayez une photo nette ou ajoutez le matériel manuellement.'}
+ finally{input.disabled=false;input.value='';delete f.dataset.reading;f.querySelector('[type=submit]').disabled=false}
+}
+
 openIdentity()
 </script></body></html>
