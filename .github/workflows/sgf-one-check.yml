@@ -12,10 +12,8 @@ jobs:
       - name: Vérifier la page publique SGF One
         run: |
           for i in {1..12}; do
-            if curl -fsSL --max-time 10 https://myappstime.github.io/sgf-one/ -o page.html && grep -Fq 'function photoWorker()' page.html && grep -Fq 'function rollSpec(x)' page.html && grep -Fq 'function reportGuide()' page.html && grep -Fq 'id="memberForm"' page.html && grep -Fq '<body class="locked">' page.html && grep -Fq 'sgf_directory' page.html; then
-              echo "SGF One avec analyse photo disponible"
-              curl -fsSL --max-time 30 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2/dist/transformers.min.js' -o transformers.min.js || exit 1
-              test -s transformers.min.js || exit 1
+            if curl -fsSL --max-time 10 https://myappstime.github.io/sgf-one/ -o page.html && grep -Fq 'Espace membres' page.html && grep -Fq 'function startSession' page.html && grep -Fq 'V.users=' page.html && grep -Fq 'id="memberForm"' page.html && grep -Fq '<body class="locked">' page.html && grep -Fq 'sgf_directory' page.html; then
+              echo "SGF One • Espace membres disponible"
               curl -fsSL --max-time 30 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.8/+esm' -o auth.js || exit 1
               grep -q 'createClient' auth.js || exit 1
               exit 0
