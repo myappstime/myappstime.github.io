@@ -3,22 +3,6 @@
   "history": [
     {
       "version": "1",
-      "title": "Retrait du code de parrainage administrateur",
-      "details": [
-        "Code et lien administrateur désactivés et retirés de l’interface.",
-        "Historique des anciennes invitations conservé ; parrainage des membres inchangé."
-      ]
-    },
-    {
-      "version": "1",
-      "title": "Ancien parrainage administrateur (désactivé)",
-      "details": [
-        "Suivi des anciennes inscriptions confirmées ou en attente, sans TimeCoins.",
-        "Les parrainages et récompenses des membres restent inchangés."
-      ]
-    },
-    {
-      "version": "1",
       "title": "Statistiques de parrainage (administration)",
       "details": [
         "Tableau de bord des filleuls et des TimeCoins attribués, recherche et suivi membre par membre.",
@@ -296,5 +280,5 @@
       ]
     }
   ],
-  "build": "chronova-20261224-retrait-code-admin-v1"
+  "build": "chronova-20261224-parrainage-admin-v1"
 }
