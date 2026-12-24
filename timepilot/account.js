@@ -11,10 +11,8 @@ const recoveryKey = 'ht-password-recovery';
 const guestKey = 'ht-visitor';
 const link = new URL(location.href);
 const referralPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const ADMIN_REFERRAL_CODE = 'CHRONOVA';
 function normalizeReferral(value) {
   const code = String(value ?? '').trim();
-  if (code.toUpperCase() === ADMIN_REFERRAL_CODE) return ADMIN_REFERRAL_CODE;
   return referralPattern.test(code) ? code.toLowerCase() : '';
 }
 const initialReferral = normalizeReferral(link.searchParams.get('ref'));
@@ -200,35 +198,24 @@ const coinNode=(tag,content,cls)=>{
 // Lecture seule. L'autorisation est également contrôlée par le serveur.
 let adminReferralRequest=0, adminReferralOffset=0, adminReferralSearch='';
 function clearAdminCampaign(){
-  if(!el('adminCampaignLink'))return;
-  for(const id of ['adminCampaignRegistered','adminCampaignConfirmed','adminCampaignPending'])el(id).textContent='—';
-  el('adminCampaignLink').value='';
-  el('adminCampaignCopy').disabled=true;
-  el('adminCampaignNotice').textContent='';
+  for(const id of ['adminCampaignRegistered','adminCampaignConfirmed','adminCampaignPending']){
+    const field=el(id);if(field)field.textContent='—';
+  }
 }
 function renderAdminCampaign(data){
   clearAdminCampaign();
-  if(!el('adminCampaignLink')||data.admin_code!==ADMIN_REFERRAL_CODE)return;
-  const url=new URL(newPath,link.origin);
-  url.searchParams.set('ref',ADMIN_REFERRAL_CODE);
-  el('adminCampaignLink').value=url.href;
-  el('adminCampaignCopy').disabled=false;
-  el('adminCampaignRegistered').textContent=coinNumber(data.admin_registered);
-  el('adminCampaignConfirmed').textContent=coinNumber(data.admin_confirmed);
-  el('adminCampaignPending').textContent=coinNumber(data.admin_pending);
-}
-if(el('adminCampaignCopy'))el('adminCampaignCopy').onclick=async()=>{
-  const account=active, field=el('adminCampaignLink');
-  if(!account?.current()||!account.admin||!field.value)return;
-  try{
-    await navigator.clipboard.writeText(field.value);
-    if(active===account&&account.admin)el('adminCampaignNotice').textContent='Lien copié !';
-  }catch{
-    if(active!==account||!account.admin)return;
-    field.focus();field.select();
-    el('adminCampaignNotice').textContent='Sélectionnez et copiez le lien.';
+  for(const [id,value] of [
+    ['adminCampaignRegistered',data.admin_registered],
+    ['adminCampaignConfirmed',data.admin_confirmed],
+    ['adminCampaignPending',data.admin_pending]
+  ]){
+    const field=el(id);if(field&&Number.isFinite(Number(value))&&value!=null)field.textContent=coinNumber(value);
   }
-};
+  // Old cached markup may still contain the retired controls.
+  const linkField=el('adminCampaignLink'),copyButton=el('adminCampaignCopy');
+  if(linkField)linkField.value='';
+  if(copyButton)copyButton.disabled=true;
+}
 function clearAdminReferrals(){
   ++adminReferralRequest;
   adminReferralOffset=0;adminReferralSearch='';clearAdminCampaign();
@@ -264,7 +251,7 @@ async function loadAdminReferrals(offset=0){
     const rows=(Array.isArray(data.members)?data.members:[]).map(member=>{
       const row=coinNode('li','','referral-admin-row');
       row.append(coinNode('strong',member.email||'Membre'),coinNode('small',member.suspended?'Compte suspendu':'Compte membre'));
-      if(member.campaign_referral==='confirmed'||member.campaign_referral==='pending')row.append(coinNode('small','Inscription CHRONOVA · '+(member.campaign_referral==='confirmed'?'confirmée':'en attente')));
+      if(member.campaign_referral==='confirmed'||member.campaign_referral==='pending')row.append(coinNode('small','Ancienne invitation administrateur · '+(member.campaign_referral==='confirmed'?'confirmée':'en attente')));
       const metrics=coinNode('div','','referral-admin-metrics');
       for(const [label,value] of [['Confirmés',member.confirmed],['Non crédités',member.pending],['TimeCoins',member.points]]){
         const cell=coinNode('div','');

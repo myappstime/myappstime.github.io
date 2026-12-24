@@ -3,10 +3,17 @@
   "history": [
     {
       "version": "1",
-      "title": "Code de parrainage administrateur CHRONOVA",
+      "title": "Retrait du code de parrainage administrateur",
       "details": [
-        "Code CHRONOVA et lien dédié pour les nouvelles inscriptions.",
-        "Suivi des inscriptions confirmées ou en attente dans l’administration, sans TimeCoins.",
+        "Code et lien administrateur désactivés et retirés de l’interface.",
+        "Historique des anciennes invitations conservé ; parrainage des membres inchangé."
+      ]
+    },
+    {
+      "version": "1",
+      "title": "Ancien parrainage administrateur (désactivé)",
+      "details": [
+        "Suivi des anciennes inscriptions confirmées ou en attente, sans TimeCoins.",
         "Les parrainages et récompenses des membres restent inchangés."
       ]
     },
@@ -289,5 +296,5 @@
       ]
     }
   ],
-  "build": "chronova-20261224-code-chronova-v1"
+  "build": "chronova-20261224-retrait-code-admin-v1"
 }
