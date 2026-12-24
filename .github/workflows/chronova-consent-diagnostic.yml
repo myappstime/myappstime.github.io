@@ -1,0 +1,70 @@
+name: Diagnostic consentement Chronova
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/chronova-consent-diagnostic.yml'
+permissions:
+  contents: read
+jobs:
+  diagnostic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Installer le navigateur de test
+        run: |
+          npm install --no-save --ignore-scripts playwright@1.66.0
+          npx playwright install chromium
+      - name: Vérifier les pages publiques et le chargement du consentement
+        run: |
+          node <<'JS'
+          const { chromium } = require('playwright');
+          const origin = 'https://myappstime.github.io';
+          const tag = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3317679161909387';
+          (async () => {
+            for (const [path, expected] of [['/',true],['/a-propos.html',true],['/guide-releve-mensuel.html',true],['/confidentialite.html',false],['/contact.html',false],['/timepilot/',false]]) {
+              const res = await fetch(origin + path, {cache:'no-store'});
+              const html = await res.text();
+              const count = html.split(tag).length - 1;
+              console.log('HTML', path, JSON.stringify({status:res.status,tagCount:count,referrerHeader:res.headers.get('referrer-policy'),csp:res.headers.get('content-security-policy'),expected}));
+              if (!res.ok || count !== Number(expected)) throw new Error('Balise inattendue sur ' + path);
+            }
+            const browser = await chromium.launch({headless:true});
+            try {
+              const context = await browser.newContext({locale:'fr-FR'});
+              const page = await context.newPage();
+              const google = url => /(^|\.)(googlesyndication\.com|doubleclick\.net|google\.com|googleadservices\.com)$/.test(new URL(url).hostname);
+              const safe = url => { const u = new URL(url); return u.origin + u.pathname; };
+              // Ne pas demander d'impressions publicitaires : diagnostic CMP uniquement.
+              await context.route('**/*', route => {
+                const u = new URL(route.request().url());
+                if (google(u.href) && /\/(pagead|gampad)\/ads(?:\/|$)/.test(u.pathname)) return route.abort('blockedbyclient');
+                return route.continue();
+              });
+              page.on('response', r => { if(google(r.url())) console.log('GOOGLE', r.status(), safe(r.url())); });
+              page.on('requestfailed', r => { if(google(r.url())) console.log('FAILED', safe(r.url()), r.failure()?.errorText); });
+              page.on('pageerror', e => console.log('PAGE ERROR', String(e.message).slice(0,200)));
+              const response = await page.goto(origin + '/?fc=alwaysshow&fctype=gdpr', {waitUntil:'domcontentloaded',timeout:30000});
+              console.log('PREVIEW', response.status(), page.url());
+              await page.waitForTimeout(12000);
+              const result = await page.evaluate(async () => {
+                const ping = await new Promise(resolve => {
+                  const timeout = setTimeout(()=>resolve(null),2000);
+                  if(typeof window.__tcfapi !== 'function'){clearTimeout(timeout);resolve(null);return;}
+                  try { window.__tcfapi('ping',2,(p,ok)=>{
+                    clearTimeout(timeout);
+                    resolve({ok,cmpLoaded:p?.cmpLoaded,cmpStatus:p?.cmpStatus,displayStatus:p?.displayStatus,gdprApplies:p?.gdprApplies,cmpId:p?.cmpId});
+                  }); } catch { clearTimeout(timeout); resolve(null); }
+                });
+                const dialog = Array.from(document.querySelectorAll('[role=dialog],.fc-consent-root,.fc-dialog')).some(el=>el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden');
+                return {googlefc:typeof window.googlefc,tcfapi:typeof window.__tcfapi,ping,dialog,referrerMeta:document.querySelector('meta[name=referrer]')?.content};
+              });
+              console.log('CMP RESULT',JSON.stringify(result));
+              console.log('Le diagnostic ne valide pas les choix de consentement et ne clique sur aucun bouton.');
+            } finally { await browser.close(); }
+          })().catch(e=>{ console.error(e.message); process.exitCode=1; });
+          JS
