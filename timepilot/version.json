@@ -3,6 +3,15 @@
   "history": [
     {
       "version": "1",
+      "title": "Code de parrainage administrateur CHRONOVA",
+      "details": [
+        "Code CHRONOVA et lien dédié pour les nouvelles inscriptions.",
+        "Suivi des inscriptions confirmées ou en attente dans l’administration, sans TimeCoins.",
+        "Les parrainages et récompenses des membres restent inchangés."
+      ]
+    },
+    {
+      "version": "1",
       "title": "Statistiques de parrainage (administration)",
       "details": [
         "Tableau de bord des filleuls et des TimeCoins attribués, recherche et suivi membre par membre.",
@@ -280,5 +289,5 @@
       ]
     }
   ],
-  "build": "chronova-20261224-parrainage-admin-v1"
+  "build": "chronova-20261224-code-chronova-v1"
 }

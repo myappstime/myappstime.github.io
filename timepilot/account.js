@@ -11,8 +11,14 @@ const recoveryKey = 'ht-password-recovery';
 const guestKey = 'ht-visitor';
 const link = new URL(location.href);
 const referralPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const initialReferral = link.searchParams.get('ref') || '';
-if (referralPattern.test(initialReferral)) el('authReferral').value = initialReferral.toLowerCase();
+const ADMIN_REFERRAL_CODE = 'CHRONOVA';
+function normalizeReferral(value) {
+  const code = String(value ?? '').trim();
+  if (code.toUpperCase() === ADMIN_REFERRAL_CODE) return ADMIN_REFERRAL_CODE;
+  return referralPattern.test(code) ? code.toLowerCase() : '';
+}
+const initialReferral = normalizeReferral(link.searchParams.get('ref'));
+if (initialReferral) el('authReferral').value = initialReferral;
 const returnedFromEmail = link.searchParams.has('code') || link.searchParams.has('error')
   || link.hash.includes('error_code=');
 const oldPath = '/heure-travaillee/', newPath = '/timepilot/';
@@ -193,9 +199,39 @@ const coinNode=(tag,content,cls)=>{
 
 // Lecture seule. L'autorisation est également contrôlée par le serveur.
 let adminReferralRequest=0, adminReferralOffset=0, adminReferralSearch='';
+function clearAdminCampaign(){
+  if(!el('adminCampaignLink'))return;
+  for(const id of ['adminCampaignRegistered','adminCampaignConfirmed','adminCampaignPending'])el(id).textContent='—';
+  el('adminCampaignLink').value='';
+  el('adminCampaignCopy').disabled=true;
+  el('adminCampaignNotice').textContent='';
+}
+function renderAdminCampaign(data){
+  clearAdminCampaign();
+  if(!el('adminCampaignLink')||data.admin_code!==ADMIN_REFERRAL_CODE)return;
+  const url=new URL(newPath,link.origin);
+  url.searchParams.set('ref',ADMIN_REFERRAL_CODE);
+  el('adminCampaignLink').value=url.href;
+  el('adminCampaignCopy').disabled=false;
+  el('adminCampaignRegistered').textContent=coinNumber(data.admin_registered);
+  el('adminCampaignConfirmed').textContent=coinNumber(data.admin_confirmed);
+  el('adminCampaignPending').textContent=coinNumber(data.admin_pending);
+}
+if(el('adminCampaignCopy'))el('adminCampaignCopy').onclick=async()=>{
+  const account=active, field=el('adminCampaignLink');
+  if(!account?.current()||!account.admin||!field.value)return;
+  try{
+    await navigator.clipboard.writeText(field.value);
+    if(active===account&&account.admin)el('adminCampaignNotice').textContent='Lien copié !';
+  }catch{
+    if(active!==account||!account.admin)return;
+    field.focus();field.select();
+    el('adminCampaignNotice').textContent='Sélectionnez et copiez le lien.';
+  }
+};
 function clearAdminReferrals(){
   ++adminReferralRequest;
-  adminReferralOffset=0;adminReferralSearch='';
+  adminReferralOffset=0;adminReferralSearch='';clearAdminCampaign();
   el('adminReferrals').open=false;
   el('adminReferralQuery').value='';
   for(const id of ['adminReferralConfirmed','adminReferralPending','adminReferralPoints','adminReferralMembers'])el(id).textContent='—';
@@ -220,6 +256,7 @@ async function loadAdminReferrals(offset=0){
     const total=Number(data.match_count||0), size=Number(data.page_size||25);
     if(offset>0&&offset>=total){await loadAdminReferrals(Math.max(0,Math.floor((total-1)/size)*size));return;}
     adminReferralOffset=offset;
+    renderAdminCampaign(data);
     el('adminReferralConfirmed').textContent=coinNumber(data.confirmed||0);
     el('adminReferralPending').textContent=coinNumber(data.pending||0);
     el('adminReferralPoints').textContent=coinNumber(data.points||0);
@@ -227,6 +264,7 @@ async function loadAdminReferrals(offset=0){
     const rows=(Array.isArray(data.members)?data.members:[]).map(member=>{
       const row=coinNode('li','','referral-admin-row');
       row.append(coinNode('strong',member.email||'Membre'),coinNode('small',member.suspended?'Compte suspendu':'Compte membre'));
+      if(member.campaign_referral==='confirmed'||member.campaign_referral==='pending')row.append(coinNode('small','Inscription CHRONOVA · '+(member.campaign_referral==='confirmed'?'confirmée':'en attente')));
       const metrics=coinNode('div','','referral-admin-metrics');
       for(const [label,value] of [['Confirmés',member.confirmed],['Non crédités',member.pending],['TimeCoins',member.points]]){
         const cell=coinNode('div','');
@@ -242,6 +280,7 @@ async function loadAdminReferrals(offset=0){
     el('adminReferralStatus').textContent='';
   }catch{
     if(account!==active||!account.admin||request!==adminReferralRequest)return;
+    clearAdminCampaign();
     for(const id of ['adminReferralConfirmed','adminReferralPending','adminReferralPoints','adminReferralMembers'])el(id).textContent='—';
     el('adminReferralRows').replaceChildren();
     el('adminReferralPage').textContent='';
@@ -593,8 +632,9 @@ el('authForm').onsubmit = async event => {
     let result;
     if (action === 'signup') {
       rememberEmailRoute();
-      const referral = el('authReferral').value.trim().toLowerCase();
-      if(referral && !referralPattern.test(referral)){
+      const referralInput = el('authReferral').value.trim();
+      const referral = normalizeReferral(referralInput);
+      if(referralInput && !referral){
         notify('Vérifiez le code de parrainage ou laissez-le vide.');
         return;
       }
@@ -673,7 +713,7 @@ client.auth.onAuthStateChange((event, session) => {
         const message = event === 'INITIAL_SESSION' && returnedFromEmail
           ? 'Si le lien a expiré, demandez un nouveau lien. Après confirmation, vous pouvez vous connecter.'
           : '';
-        if(event==='INITIAL_SESSION' && !returnedFromEmail && referralPattern.test(initialReferral))
+        if(event==='INITIAL_SESSION' && !returnedFromEmail && initialReferral)
           authMode('signup','Vous avez reçu une invitation Chronova.');
         else authMode('login', message);
       }
